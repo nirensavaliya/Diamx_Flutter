@@ -6,7 +6,7 @@ import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/app_images.dart';
 import '../dashboard/CommonScaffold.dart';
-import 'stock_screen.dart';
+import 'stock_screen.dart' hide StockItem, StockStatus;
 
 // ---------------------------------------------------------------------------
 // Transaction Model

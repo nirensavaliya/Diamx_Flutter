@@ -25,7 +25,9 @@ class ReportType {
 // Screen
 // ---------------------------------------------------------------------------
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  final VoidCallback? onMenuTap;
+
+  const ReportsScreen({super.key, this.onMenuTap});
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -100,7 +102,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return CommonScaffold(
       title: 'Reports',
-      showBack: false,
+      // Open navigation drawer
+      onMenuTap: widget.onMenuTap,
       body: Container(
         color: AppColors.background,
         child: ListView(

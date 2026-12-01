@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http_parser/http_parser.dart';
 
 import '../constant/api_constants.dart';
+import '../models/branch.dart';
 import '../routes/app_routes.dart';
 import 'get_stroage_data.dart';
 import 'navigation_service.dart';
@@ -413,5 +414,34 @@ class ApiService {
     } on DioException catch (e) {
       throw Exception(e.message ?? 'Unable to download file');
     }
+  }
+
+  /// Load branches for the saved product id.
+  Future<BranchListResponse> getAllBranch({
+    required Map<String, dynamic> loginJson,
+    required String productId,
+  }) async {
+    final loginPayload = Map<String, dynamic>.from(loginJson);
+    if ((loginPayload['Product_ID']?.toString() ?? '').trim().isEmpty) {
+      loginPayload['Product_ID'] = productId;
+    }
+
+    final response = await postRequest(
+      ApiConstants.getAllBranch,
+      data: {
+        'login': loginPayload,
+        'Product_ID': productId,
+      },
+    );
+
+    final map = _asResponseMap(response.data);
+    if (map == null) {
+      return const BranchListResponse(
+        message: 'Invalid response from server',
+        error: 'Invalid response from server',
+        result: [],
+      );
+    }
+    return BranchListResponse.fromJson(map);
   }
 }

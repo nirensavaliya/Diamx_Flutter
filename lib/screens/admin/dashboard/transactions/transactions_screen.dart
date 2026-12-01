@@ -24,8 +24,9 @@ class TransactionItem {
 
 class TransactionsScreen extends StatefulWidget {
   final VoidCallback? onBackTap;
+  final VoidCallback? onMenuTap;
 
-  const TransactionsScreen({super.key, this.onBackTap});
+  const TransactionsScreen({super.key, this.onBackTap, this.onMenuTap});
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -110,8 +111,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return CommonScaffold(
       title: 'Transactions',
-      showBack: false,
-
+      onMenuTap: widget.onMenuTap,
       // Return to Dashboard through the parent navigation controller.
       onBackTap: widget.onBackTap,
 

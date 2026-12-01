@@ -1,14 +1,24 @@
+import 'dart:convert';
+
 import 'package:diamax_flutter/utills/app_images.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
 import 'package:flutter/material.dart';
 
+import '../../../models/branch.dart';
+import '../../../services/api_service.dart';
+import '../../../services/get_stroage_data.dart';
 import 'CommonScaffold.dart';
 
 class DashboardScreen extends StatefulWidget {
   final VoidCallback? onViewAllTransactions;
+  final VoidCallback? onMenuTap;
 
-  const DashboardScreen({super.key, this.onViewAllTransactions});
+  const DashboardScreen({
+    super.key,
+    this.onViewAllTransactions,
+    this.onMenuTap,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -30,12 +40,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Color get _borderColor => AppColors.secondary.withValues(alpha: 0.85);
 
+  List<Branch> _branches = [];
+  int? _selectedBranchId; // 0 = All Branches
+  bool _branchLoading = false;
+  String? _branchError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBranches();
+  }
+
+  Future<void> _loadBranches() async {
+    setState(() {
+      _branchLoading = true;
+      _branchError = null;
+    });
+
+    try {
+      // Saved login data (stored as JSON string)
+      final rawLogin = GetStorageData.readString(GetStorageData.loginData);
+      Map<String, dynamic> loginJson = {};
+      if (rawLogin is String && rawLogin.isNotEmpty) {
+        loginJson = Map<String, dynamic>.from(jsonDecode(rawLogin));
+      } else if (rawLogin is Map) {
+        loginJson = Map<String, dynamic>.from(rawLogin);
+      }
+
+      final productId = loginJson['Product_ID']?.toString() ?? '';
+
+      final res = await ApiService.shared().getAllBranch(
+        loginJson: loginJson,
+        productId: productId,
+      );
+
+      if (!mounted) return;
+
+      if (res.hasError) {
+        setState(() => _branchError = res.error);
+      } else {
+        setState(() {
+          _branches = res.result;
+          _selectedBranchId ??= 0; // default "All Branches"
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _branchError = 'Unable to load branches');
+    } finally {
+      if (mounted) setState(() => _branchLoading = false);
+    }
+  }
+
+  int _selectedCategory = 0;
+
+  static const List<String> _categories = [
+    'Polished Diamond',
+    'Loose Diamond',
+    'Jewellery',
+    'Gems Stone',
+    'Watch',
+  ];
+
+  static const List<IconData> _categoryIcons = [
+    Icons.diamond_outlined,
+    Icons.diamond_rounded,
+    Icons.diamond,
+    Icons.circle_outlined,
+    Icons.watch_outlined,
+  ];
+
   @override
   Widget build(BuildContext context) {
     return CommonScaffold(
       title: 'Dashboard',
-      // drawer: ,
-      // actions: [AppBarAction.notification(count: 3, onTap: () {})],
+      // Open navigation drawer
+      onMenuTap: widget.onMenuTap,
       body: Stack(
         children: [
           Container(
@@ -44,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                  child: _buildClientDropdown(),
+                  child: _buildBranchDropdown(),
                 ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -118,73 +198,203 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // CLIENT DROPDOWN
+  // BRANCH DROPDOWN
+  Widget _buildBranchDropdown() {
+    // value 0 = "All Branches", others use Ledger_Id
+    final items = <MapEntry<int, String>>[
+      const MapEntry(0, 'All Branches'),
+      ..._branches.map((b) => MapEntry(b.ledgerId, b.displayName)),
+    ];
 
-  Widget _buildClientDropdown() {
-    return Container(
-      height: _dropdownHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: _cardDecoration(radius: 16),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: blue.withValues(alpha: 0.09),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(Icons.people_alt_outlined, color: blue, size: 19),
-          ),
-          const SizedBox(width: 11),
-          Text(
-            'Client',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratMedium,
-              color: _textSecondary,
-              fontSize: 11,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: selectedClient,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(14),
-                alignment: Alignment.centerRight,
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: _textSecondary,
-                  size: 22,
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'All Clients',
-                    child: Text('All Clients'),
-                  ),
-                  DropdownMenuItem(value: 'Client A', child: Text('Client A')),
-                  DropdownMenuItem(value: 'Client B', child: Text('Client B')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => selectedClient = value);
-                  }
-                },
-                style: TextStyle(
-                  fontFamily: FontFamily.montserratSemiBold,
-                  color: _textPrimary,
-                  fontSize: 11,
-                ),
+    final selectedItem = items.where((e) => e.key == _selectedBranchId);
+
+    final selectedName = selectedItem.isNotEmpty
+        ? selectedItem.first.value
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Branch',
+              style: TextStyle(
+                fontFamily: FontFamily.montserratSemiBold,
+                color: AppColors.textPrimary,
+                fontSize: 13,
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+            const Spacer(),
+            if (_branchError != null)
+              GestureDetector(
+                onTap: _loadBranches,
+                child: Text(
+                  'Retry',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: AppColors.primary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
 
-  // SUMMARY CARDS
+        SizedBox(
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final menuWidth = constraints.maxWidth;
+
+              return MenuAnchor(
+                alignmentOffset: Offset.zero,
+                style: MenuStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+                  maximumSize: WidgetStatePropertyAll(Size(menuWidth, 280)),
+                  backgroundColor: const WidgetStatePropertyAll(
+                    AppColors.surface,
+                  ),
+                  elevation: const WidgetStatePropertyAll(6),
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(vertical: 6),
+                  ),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                menuChildren: items.map((e) {
+                  final isSelected = _selectedBranchId == e.key;
+
+                  return SizedBox(
+                    width: menuWidth,
+                    child: MenuItemButton(
+                      onPressed: () {
+                        setState(() {
+                          _selectedBranchId = e.key;
+                        });
+
+                        // Reload dashboard data using _selectedBranchId
+                      },
+                      style: ButtonStyle(
+                        minimumSize: const WidgetStatePropertyAll(
+                          Size(double.infinity, 46),
+                        ),
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              e.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: isSelected
+                                    ? FontFamily.montserratSemiBold
+                                    : FontFamily.montserratMedium,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+                builder: (context, controller, child) {
+                  return InkWell(
+                    onTap: _branchLoading
+                        ? null
+                        : () {
+                            if (controller.isOpen) {
+                              controller.close();
+                            } else {
+                              controller.open();
+                            }
+                          },
+                    borderRadius: BorderRadius.circular(15),
+                    child: InputDecorator(
+                      isEmpty: selectedName == null,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(
+                          Icons.apartment_outlined,
+                          color: AppColors.primary,
+                        ),
+                        suffixIcon: _branchLoading
+                            ? const Padding(
+                                padding: EdgeInsets.all(14),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              )
+                            : const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 17,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.6,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        _branchLoading
+                            ? 'Loading branches...'
+                            : selectedName ?? (_branchError ?? 'Select Branch'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: FontFamily.montserratMedium,
+                          color: selectedName == null
+                              ? AppColors.textSecondary.withValues(alpha: 0.65)
+                              : AppColors.textPrimary,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  } // SUMMARY CARDS
 
   Widget _buildSummaryCards() {
     return GridView.count(
@@ -193,13 +403,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-      childAspectRatio: 1.20,
+      childAspectRatio: 1.12,
+      // slightly taller for the ct line
       padding: EdgeInsets.zero,
       children: [
         _summaryCard(
           title: 'Polish Diamond',
           value: '5,250',
-          change: '+2.5%',
+          ct: '1,245.60',
           assetIcon: AppImages.polishDiamond,
           iconColor: blue,
           positive: true,
@@ -207,7 +418,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _summaryCard(
           title: 'Jewellery',
           value: '1,480',
-          change: '+1.2%',
+          ct: '320.45',
           assetIcon: AppImages.jewellery,
           iconColor: orange,
           positive: true,
@@ -215,7 +426,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _summaryCard(
           title: 'Loose Diamond',
           value: '3,120',
-          change: '-0.8%',
+          ct: '780.10',
           assetIcon: AppImages.looseDiamond,
           iconColor: purple,
           positive: false,
@@ -223,7 +434,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _summaryCard(
           title: 'Total Sales',
           value: '8,980',
-          change: '+3.1%',
+          ct: '2,346.15',
           assetIcon: AppImages.totalSales,
           iconColor: green,
           positive: true,
@@ -235,7 +446,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _summaryCard({
     required String title,
     required String value,
-    required String change,
+    required String ct,
     String? assetIcon,
     IconData? icon,
     required Color iconColor,
@@ -266,22 +477,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       )
                     : Icon(icon, color: iconColor, size: 20),
               ),
-              const Spacer(),
-              Container(
-                width: 27,
-                height: 27,
-                decoration: BoxDecoration(
-                  color: (positive ? green : red).withValues(alpha: 0.09),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  positive
-                      ? Icons.trending_up_rounded
-                      : Icons.trending_down_rounded,
-                  size: 16,
-                  color: positive ? green : red,
-                ),
-              ),
             ],
           ),
           const Spacer(),
@@ -310,11 +505,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 5),
           Text(
-            change,
+            '$ct ct',
             style: TextStyle(
               fontFamily: FontFamily.montserratBold,
-              color: positive ? green : red,
-              fontSize: 9,
+              color: iconColor,
+              fontSize: 10,
             ),
           ),
         ],
@@ -399,7 +594,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // RECENT TRANSACTIONS
 
+  // -------------------------------------------------------------------------
+  // RECENT TRANSACTIONS
+  // -------------------------------------------------------------------------
+
   Widget _buildRecentTransactions() {
+    final transactions = [
+      {
+        'type': 'Sale',
+        'code': 'PS/1473',
+        'date': '30/11/2026',
+        'amount': '₹2,45,000',
+        'icon': Icons.diamond_outlined,
+        'color': blue,
+      },
+      {
+        'type': 'Memo',
+        'code': 'M/954',
+        'date': '30/11/2026',
+        'amount': '₹85,000',
+        'icon': Icons.description_outlined,
+        'color': purple,
+      },
+      {
+        'type': 'Hold',
+        'code': 'H/203',
+        'date': '30/11/2026',
+        'amount': '₹1,20,000',
+        'icon': Icons.hourglass_bottom_rounded,
+        'color': orange,
+      },
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -435,39 +661,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
+
         const SizedBox(height: 12),
+
+        // Category UI only - no filtering
+        _buildCategoryTabs(),
+
+        const SizedBox(height: 12),
+
+        // Transaction List
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
           decoration: _cardDecoration(radius: 19),
           child: Column(
-            children: [
-              _transactionRow(
-                icon: Icons.diamond_outlined,
-                iconColor: blue,
-                type: 'Sale',
-                code: 'PS/1473',
-                date: '30/11/2026',
-                amount: '₹2,45,000',
-              ),
-              _transactionDivider(),
-              _transactionRow(
-                icon: Icons.description_outlined,
-                iconColor: purple,
-                type: 'Memo',
-                code: 'M/954',
-                date: '30/11/2026',
-                amount: '₹85,000',
-              ),
-              _transactionDivider(),
-              _transactionRow(
-                icon: Icons.hourglass_bottom_rounded,
-                iconColor: orange,
-                type: 'Hold',
-                code: 'H/203',
-                date: '30/11/2026',
-                amount: '₹1,20,000',
-              ),
-            ],
+            children: List.generate(transactions.length, (index) {
+              final transaction = transactions[index];
+
+              return Column(
+                children: [
+                  _transactionRow(
+                    icon: transaction['icon'] as IconData,
+                    iconColor: transaction['color'] as Color,
+                    type: transaction['type'] as String,
+                    code: transaction['code'] as String,
+                    date: transaction['date'] as String,
+                    amount: transaction['amount'] as String,
+                  ),
+
+                  if (index != transactions.length - 1) _transactionDivider(),
+                ],
+              );
+            }),
           ),
         ),
       ],
@@ -546,6 +770,88 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // CATEGORY TABS
+  // -------------------------------------------------------------------------
+
+  Widget _buildCategoryTabs() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDark.withValues(alpha: 0.04),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: List.generate(_categories.length, (index) {
+          final selected = _selectedCategory == index;
+
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedCategory = index;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 50,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  gradient: selected
+                      ? const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
+                        )
+                      : null,
+                  color: selected ? null : const Color(0xFFF5F7FC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: selected ? Colors.transparent : _borderColor,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      _categoryIcons[index],
+                      size: 17,
+                      color: selected ? Colors.white : _textPrimary,
+                    ),
+                    const SizedBox(height: 3),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        _categories[index],
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: FontFamily.montserratBold,
+                          fontSize: 8,
+                          height: 1.1,
+                          color: selected ? Colors.white : _textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
@@ -632,7 +938,6 @@ class SalesChartPainter extends CustomPainter {
     }
 
     _drawLine(canvas, sales, salesColor, left, top, chartWidth, chartHeight);
-
     _drawLine(canvas, memo, memoColor, left, top, chartWidth, chartHeight);
   }
 

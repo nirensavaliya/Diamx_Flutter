@@ -2314,21 +2314,25 @@ import 'export_to_excel_screen.dart';
 // ---------------------------------------------------------------------------
 
 class StockScreen extends StatelessWidget {
-  const StockScreen({super.key});
+  final VoidCallback? onMenuTap;
+
+  const StockScreen({super.key, this.onMenuTap});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<StockProvider>(
       create: (_) => StockProvider(),
       child: Consumer<StockProvider>(
-        builder: (_, provider, __) => _StockBody(c: provider),
+        builder: (_, provider, __) => _StockBody(c: provider,onMenuTap: onMenuTap,),
       ),
     );
   }
 }
 
 class _StockBody extends StatelessWidget {
-  const _StockBody({required this.c});
+  final VoidCallback? onMenuTap;
+
+  const _StockBody({required this.c, this.onMenuTap});
 
   final StockProvider c;
 
@@ -2387,7 +2391,7 @@ class _StockBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return CommonScaffold(
       title: 'Stock Search',
-      showBack: false,
+      onMenuTap: onMenuTap,
       body: Container(
         color: AppColors.background,
         child: Builder(
