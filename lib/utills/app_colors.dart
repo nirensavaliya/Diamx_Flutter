@@ -19,4 +19,15 @@ class AppColors {
   static const Color white = Color(0xFFFFFFFF);
   static const Color success = Color(0xFF4F8A70);
   static const Color error = Color(0xFFB3261E);
+
+  static const Color navy = Color(0xFF14233E);
+  static const Color text = Color(0xFF27334A);
+  static const Color muted = Color(0xFF858EA2);
+  static const Color border = Color(0xFFE5EAF2);
+  static const Color blue = Color(0xFF3676D4);
+  static const Color green = Color(0xFF269B5B);
+  static const Color orange = Color(0xFFEF9B32);
+  static const Color purple = Color(0xFF9652D4);
+  static const Color gold = Color(0xFFC99435);
+
 }

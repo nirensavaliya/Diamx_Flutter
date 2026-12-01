@@ -40,11 +40,11 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
       ),
       const StockScreen(),
       const ReportsScreen(),
-      SettingsScreen(
-        onBackTap: () {
-          context.read<AdminNavigationProvider>().goToDashboard();
-        },
-      ),
+      // SettingsScreen(
+      //   onBackTap: () {
+      //     context.read<AdminNavigationProvider>().goToDashboard();
+      //   },
+      // ),
     ];
   }
 
@@ -52,35 +52,44 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IndexedStack(
-              index: context.select<AdminNavigationProvider, int>(
-                    (provider) => provider.currentIndex,
-              ),
-              children: screens,
-            ),
-          ),
-
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Consumer<AdminNavigationProvider>(
-                builder: (context, provider, child) {
-                  return AppBottomNav(
-                    currentIndex: provider.currentIndex,
-                    onTap: provider.changeTab,
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+      body: IndexedStack(
+        index: context.select<AdminNavigationProvider, int>(
+              (provider) => provider.currentIndex,
+        ),
+        children: screens,
       ),
+      bottomNavigationBar: Consumer<AdminNavigationProvider>(
+        builder: (context, provider, child) {
+          return AppBottomNav(
+            currentIndex: provider.currentIndex,
+            onTap: provider.changeTab,
+          );
+        },
+      ),
+
+
+      // Stack(
+      //   children: [
+      //     Positioned.fill(
+      //       child: IndexedStack(
+      //         index: context.select<AdminNavigationProvider, int>(
+      //               (provider) => provider.currentIndex,
+      //         ),
+      //         children: screens,
+      //       ),
+      //     ),
+      //
+      //     Positioned(
+      //       left: 0,
+      //       right: 0,
+      //       bottom: 0,
+      //       child: SafeArea(
+      //         top: false,
+      //         child:
+      //       ),
+      //     ),
+      //   ],
+      // ),
     );
   }
 }

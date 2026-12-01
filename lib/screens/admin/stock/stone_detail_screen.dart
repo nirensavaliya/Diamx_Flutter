@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../models/stock_model.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/app_images.dart';

@@ -77,87 +77,77 @@ class _AppBottomNavState extends State<AppBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 100,
-      width: double.infinity,
-      child: AnimatedNotchBottomBar(
-        bottomBarWidth: MediaQuery.of(context).size.width,
-        removeMargins: false,
-        notchBottomBarController: _controller,
-        color: AppColors.primaryDark,
-        notchColor: AppColors.accent,
-        notchGradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.accent, AppColors.primaryLight],
-        ),
-        showShadow: false,
-        shadowElevation: 12,
-        elevation: 8,
-
-        showLabel: true,
-
-        itemLabelStyle: TextStyle(
-          fontFamily: FontFamily.montserratSemiBold,
-          color: AppColors.white,
-          fontSize: 11,
-        ),
-
-        durationInMilliSeconds: 300,
-        bottomBarHeight: 72,
-        kIconSize: 24,
-        kBottomRadius: 28,
-        circleMargin: 8,
-        topMargin: 10,
-
-        bottomBarItems: const [
-          BottomBarItem(
-            inActiveItem: Icon(Icons.home_outlined, color: Colors.white70),
-            activeItem: Icon(Icons.home_rounded, color: AppColors.white),
-            itemLabel: 'Home',
-          ),
-          BottomBarItem(
-            inActiveItem: Icon(
-              Icons.receipt_long_outlined,
-              color: Colors.white70,
-            ),
-            activeItem: Icon(
-              Icons.receipt_long_rounded,
-              color:AppColors.white,
-            ),
-            itemLabel: 'Transactions',
-          ),
-          BottomBarItem(
-            inActiveItem: Icon(
-              Icons.inventory_2_outlined,
-              color: Colors.white70,
-            ),
-            activeItem: Icon(
-              Icons.inventory_2_rounded,
-              color: AppColors.white,
-            ),
-            itemLabel: 'Stock',
-          ),
-          BottomBarItem(
-            inActiveItem: Icon(Icons.bar_chart_outlined, color: Colors.white70),
-            activeItem: Icon(
-              Icons.bar_chart_rounded,
-              color: AppColors.white,
-            ),
-            itemLabel: 'Reports',
-          ),
-          BottomBarItem(
-            inActiveItem: Icon(Icons.more_horiz_rounded, color: Colors.white70),
-            activeItem: Icon(
-              Icons.more_horiz_rounded,
-              color: AppColors.white,
-            ),
-            itemLabel: 'More',
-          ),
-        ],
-
-        onTap: _handleTap,
+    return AnimatedNotchBottomBar(
+      bottomBarWidth: MediaQuery.of(context).size.width,
+      removeMargins: true,
+      notchBottomBarController: _controller,
+      color: AppColors.primaryDark,
+      notchColor: AppColors.accent,
+      notchGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.accent, AppColors.primaryLight],
       ),
+      showShadow: false,
+      shadowElevation: 12,
+      elevation: 8,
+
+      showLabel: true,
+      textOverflow: TextOverflow.visible,
+
+      itemLabelStyle: TextStyle(
+        fontFamily: FontFamily.montserratSemiBold,
+        color: AppColors.white,
+        fontSize: 10.15,
+        letterSpacing: -0.1,
+      ),
+
+      durationInMilliSeconds: 300,
+      bottomBarHeight: 72,
+      kIconSize: 24,
+      kBottomRadius: 0,
+      circleMargin: 8,
+      topMargin: 10,
+
+      bottomBarItems: const [
+        BottomBarItem(
+          inActiveItem: Icon(Icons.home_outlined, color: Colors.white70),
+          activeItem: Icon(Icons.home_rounded, color: AppColors.white),
+          itemLabel: 'Home',
+        ),
+        BottomBarItem(
+          inActiveItem: Icon(
+            Icons.receipt_long_outlined,
+            color: Colors.white70,
+          ),
+          activeItem: Icon(
+            Icons.receipt_long_rounded,
+            color:AppColors.white,
+          ),
+          itemLabel: 'Transactions',
+        ),
+        BottomBarItem(
+          inActiveItem: Icon(
+            Icons.inventory_2_outlined,
+            color: Colors.white70,
+          ),
+          activeItem: Icon(
+            Icons.inventory_2_rounded,
+            color: AppColors.white,
+          ),
+          itemLabel: 'Stock',
+        ),
+        BottomBarItem(
+          inActiveItem: Icon(Icons.bar_chart_outlined, color: Colors.white70),
+          activeItem: Icon(
+            Icons.bar_chart_rounded,
+            color: AppColors.white,
+          ),
+          itemLabel: 'Reports',
+        ),
+      ],
+
+      onTap: _handleTap,
     );
   }
 }

@@ -34,7 +34,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return CommonScaffold(
       title: 'Dashboard',
-      actions: [AppBarAction.notification(count: 3, onTap: () {})],
+      // drawer: ,
+      // actions: [AppBarAction.notification(count: 3, onTap: () {})],
       body: Stack(
         children: [
           Container(
