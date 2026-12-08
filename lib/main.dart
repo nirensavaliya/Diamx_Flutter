@@ -44,6 +44,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ToastificationWrapper(
       child: MaterialApp(
+
         navigatorKey: navigationService.navigatorKey,
         debugShowCheckedModeBanner: false,
         initialRoute: AppRoutes.splash,

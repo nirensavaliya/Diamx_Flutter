@@ -414,6 +414,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           assetIcon: AppImages.polishDiamond,
           iconColor: blue,
           positive: true,
+          pcs: '125',
+
         ),
         _summaryCard(
           title: 'Jewellery',
@@ -422,11 +424,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           assetIcon: AppImages.jewellery,
           iconColor: orange,
           positive: true,
+          pcs: '85',
         ),
         _summaryCard(
           title: 'Loose Diamond',
           value: '3,120',
           ct: '780.10',
+          pcs: '210',
           assetIcon: AppImages.looseDiamond,
           iconColor: purple,
           positive: false,
@@ -435,6 +439,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Total Sales',
           value: '8,980',
           ct: '2,346.15',
+          pcs: '420',
           assetIcon: AppImages.totalSales,
           iconColor: green,
           positive: true,
@@ -451,6 +456,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     IconData? icon,
     required Color iconColor,
     required bool positive,
+    required String pcs,
   }) {
     return Container(
       padding: const EdgeInsets.all(13),
@@ -504,13 +510,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 5),
-          Text(
-            '$ct ct',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratBold,
-              color: iconColor,
-              fontSize: 10,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$pcs PCS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: _textPrimary,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  '$ct CT',
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: iconColor,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),

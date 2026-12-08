@@ -8,9 +8,6 @@ import '../../../utills/app_images.dart';
 import '../dashboard/CommonScaffold.dart';
 import 'stock_screen.dart' hide StockItem, StockStatus;
 
-// ---------------------------------------------------------------------------
-// Transaction Model
-// ---------------------------------------------------------------------------
 
 class StockTransaction {
   final String date;
@@ -24,9 +21,7 @@ class StockTransaction {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Stone Detail Screen
-// ---------------------------------------------------------------------------
 
 class StoneDetailScreen extends StatelessWidget {
   final StockItem item;
@@ -117,6 +112,8 @@ class StoneDetailScreen extends StatelessWidget {
                   _buildDetailsCard(status),
 
                   const SizedBox(height: 13),
+                  ..._buildExtraDetails(status),
+                  const SizedBox(height: 13),
 
                   // Certificate and Media
                   _buildMediaSection(),
@@ -124,22 +121,22 @@ class StoneDetailScreen extends StatelessWidget {
                   const SizedBox(height: 15),
 
                   // Transaction Header
-                  _buildTransactionsHeader(),
-
-                  const SizedBox(height: 9),
-
-                  // Transactions
-                  if (transactions.isEmpty)
-                    _buildEmptyTransactions()
-                  else
-                    ...transactions.map(
-                          (transaction) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _TransactionTile(
-                          transaction: transaction,
-                        ),
-                      ),
-                    ),
+                  // _buildTransactionsHeader(),
+                  //
+                  // const SizedBox(height: 9),
+                  //
+                  // // Transactions
+                  // if (transactions.isEmpty)
+                  //   _buildEmptyTransactions()
+                  // else
+                  //   ...transactions.map(
+                  //         (transaction) => Padding(
+                  //       padding: const EdgeInsets.only(bottom: 8),
+                  //       child: _TransactionTile(
+                  //         transaction: transaction,
+                  //       ),
+                  //     ),
+                  //   ),
                 ],
               ),
             ),
@@ -150,6 +147,52 @@ class StoneDetailScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildExtraDetails(_StatusStyle status) {
+    String num2(double? v, double dummy) => (v ?? dummy).toStringAsFixed(2);
+
+    return [
+      _DetailSection(
+        title: 'Additional Details',
+        rows: {
+          'Availability': status.label,
+          'Location': item.location ?? 'India',
+          'Growth Type': item.growthType ?? 'CVD',
+          'Laboratory': item.lab ?? 'GIA',
+          'Heart & Arrow': item.heartArrow ?? 'YES',
+          'Price': '\$${num2(item.price, 4800)}',
+        },
+      ),
+      const SizedBox(height: 13),
+      _DetailSection(
+        title: 'Grading Details',
+        rows: {
+          'Certificate No.': item.certificate ?? '2141234567',
+          'Polish': item.polish ?? 'EX',
+          'Symmetry': item.symmetry ?? 'EX',
+          'Fluorescence': item.fluorescence ?? 'NONE',
+          'Luster': item.luster ?? 'EX',
+          'Shade': item.shade ?? 'NONE',
+          'Milky': item.milky ?? 'NONE',
+          'Culet': item.culet ?? 'SMALL',
+        },
+      ),
+      const SizedBox(height: 13),
+      _DetailSection(
+        title: 'Measurement Details',
+        rows: {
+          'Measurement': '${num2(item.length, 6.40)} - '
+              '${num2(item.width, 6.38)} * ${num2(item.depth, 3.92)}',
+          'Ratio': num2(item.ratio, 1.01),
+          'Depth %': num2(item.depthPct, 61.50),
+          'Table %': num2(item.tablePct, 58),
+          'Crown Height %': num2(item.crownHeight, 14.50),
+          'Pavilion Angle': '${num2(item.pavilionAngle, 40.80)}°',
+          'Girdle': num2(item.girdle, 3.00),
+        },
+      ),
+    ];
   }
 
 
@@ -423,9 +466,6 @@ class StoneDetailScreen extends StatelessWidget {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // Transaction Header
-  // -------------------------------------------------------------------------
 
   Widget _buildTransactionsHeader() {
     return Row(
@@ -485,9 +525,6 @@ class StoneDetailScreen extends StatelessWidget {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // Bottom Actions
-  // -------------------------------------------------------------------------
 
   Widget _buildBottomActions() {
     return Container(
@@ -526,9 +563,6 @@ class StoneDetailScreen extends StatelessWidget {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // Status
-  // -------------------------------------------------------------------------
 
   _StatusStyle _statusStyle(StockStatus status) {
     switch (status) {
@@ -553,9 +587,7 @@ class StoneDetailScreen extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Diamond Gallery
-// ---------------------------------------------------------------------------
+
 
 class _DiamondGallery extends StatefulWidget {
   final VoidCallback? on360Tap;
@@ -729,70 +761,70 @@ class _DiamondGalleryState extends State<_DiamondGallery> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Detail Row
-// ---------------------------------------------------------------------------
 
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String? value;
-  final bool isLast;
-  final Color? valueColor;
 
-  const _DetailRow({
-    required this.label,
-    this.value,
-    this.isLast = false,
-    this.valueColor,
-  });
+class _DetailSection extends StatelessWidget {
+  final String title;
+  final Map<String, String> rows;
+
+  const _DetailSection({required this.title, required this.rows});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: isLast ? 0 : 7,
-        top: 2,
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8EBF2)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 78,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: Color(0xFF747D91),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          const Text(
-            ':',
+          Text(
+            title,
             style: TextStyle(
-              fontSize: 11.5,
-              color: Color(0xFF747D91),
+              fontFamily: FontFamily.montserratBold,
+              fontSize: 14,
+              color: const Color(0xFF252D40),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              value ?? '-',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                fontSize: 11.5,
-                color: valueColor ?? const Color(0xFF252D40),
+          const SizedBox(height: 8),
+          const Divider(height: 1, color: Color(0xFFE8EBF2)),
+          const SizedBox(height: 4),
+          for (final row in rows.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Text(
+                    row.key,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF747D91),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      row.value,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratBold,
+                        fontSize: 13,
+                        color: const Color(0xFF252D40),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Status Badge
-// ---------------------------------------------------------------------------
 
 class _StatusStyle {
   final String label;
@@ -848,9 +880,7 @@ class _StatusBadge extends StatelessWidget {
     );
   }
 }
-// ---------------------------------------------------------------------------
-// Media Button
-// ---------------------------------------------------------------------------
+
 
 class _MediaButton extends StatelessWidget {
   final IconData icon;
@@ -906,9 +936,6 @@ class _MediaButton extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Transaction Tile
-// ---------------------------------------------------------------------------
 
 class _TransactionTile extends StatelessWidget {
   final StockTransaction transaction;
@@ -990,9 +1017,7 @@ class _TransactionTile extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Bottom Action
-// ---------------------------------------------------------------------------
+
 
 class _BottomAction extends StatelessWidget {
   final IconData icon;

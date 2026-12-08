@@ -199,7 +199,6 @@ class MemoOfficeDeliveryProvider extends ChangeNotifier {
       'DeliveredStatus': deliveredStatus,
     };
 
-    // Pagination only for list (Type=1), not detail (Type=2).
     if (type == 1) {
       filters['FormType'] = formType;
       filters['PageSize'] = pageSize ?? MemoOfficeDeliveryProvider.pageSize;

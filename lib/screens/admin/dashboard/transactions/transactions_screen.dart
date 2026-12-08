@@ -1,3 +1,4 @@
+import 'package:diamax_flutter/screens/admin/dashboard/transactions/transation_detail_screen.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
 import 'package:flutter/material.dart';
@@ -39,13 +40,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   final Color orange = AppColors.accentDark;
   final Color purple = AppColors.primaryLight;
 
-  static const List<String> _tabs = ['All', 'Sales', 'Memo', 'Hold'];
+  static const List<String> _tabs = ['Sales', 'Memo', 'Hold'];
 
   Color get _textPrimary => AppColors.textPrimary;
-
   Color get _textSecondary => AppColors.textSecondary;
-
-  Color get _borderColor => AppColors.secondary.withValues(alpha: 0.85);
+  Color get _borderColor =>
+      AppColors.secondary.withValues(alpha: 0.85);
 
   final List<TransactionItem> _items = const [
     TransactionItem(
@@ -94,15 +94,53 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   List<TransactionItem> get _filtered {
     switch (selectedTab) {
+      case 0:
+        return _items
+            .where((e) => e.type == TransactionType.sale)
+            .toList();
       case 1:
-        return _items.where((e) => e.type == TransactionType.sale).toList();
+        return _items
+            .where((e) => e.type == TransactionType.memo)
+            .toList();
       case 2:
-        return _items.where((e) => e.type == TransactionType.memo).toList();
-      case 3:
-        return _items.where((e) => e.type == TransactionType.hold).toList();
+        return _items
+            .where((e) => e.type == TransactionType.hold)
+            .toList();
       default:
-        return _items;
+        return [];
     }
+  }
+
+  // TOTAL SUMMARY DATA
+
+  double get _totalAmount {
+    return _filtered.fold(
+      0,
+          (sum, item) {
+        final amount = item.amount
+            .replaceAll('₹', '')
+            .replaceAll(',', '')
+            .trim();
+        return sum + (double.tryParse(amount) ?? 0);
+      },
+    );
+  }
+
+  String get _formattedTotalAmount {
+    final amount = _totalAmount.toInt().toString();
+    final buffer = StringBuffer();
+
+    for (int i = 0; i < amount.length; i++) {
+      buffer.write(amount[i]);
+
+      final remaining = amount.length - i - 1;
+
+      if (remaining > 0 && remaining % 2 == 1) {
+        buffer.write(',');
+      }
+    }
+
+    return '₹$buffer';
   }
 
   @override
@@ -112,9 +150,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return CommonScaffold(
       title: 'Transactions',
       onMenuTap: widget.onMenuTap,
-      // Return to Dashboard through the parent navigation controller.
       onBackTap: widget.onBackTap,
-
       actions: [AppBarAction.filter(onTap: () {})],
       body: Container(
         color: AppColors.background,
@@ -124,16 +160,27 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               child: _buildTabs(),
             ),
+
+            // SUMMARY STATISTICS
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: _buildSummary(
+                totalOrders: list.length,
+                totalAmount: _formattedTotalAmount,
+              ),
+            ),
+
             Expanded(
               child: list.isEmpty
                   ? _buildEmpty()
                   : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 115),
-                      itemCount: list.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) => _transactionCard(list[i]),
-                    ),
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 115),
+                itemCount: list.length,
+                separatorBuilder: (_, __) =>
+                const SizedBox(height: 12),
+                itemBuilder: (_, i) => _transactionCard(list[i]),
+              ),
             ),
           ],
         ),
@@ -141,55 +188,200 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  // TABS
+  // SEGMENTED TABS
 
   Widget _buildTabs() {
-    return Row(
-      children: List.generate(_tabs.length, (i) {
-        final selected = selectedTab == i;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.secondary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: _borderColor.withValues(alpha: 0.6),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segmentWidth = constraints.maxWidth / _tabs.length;
 
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: i == _tabs.length - 1 ? 0 : 10),
-            child: GestureDetector(
-              onTap: () => setState(() => selectedTab = i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? null : AppColors.surface,
-                  gradient: selected
-                      ? const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppColors.accent, AppColors.primaryLight],
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: selected ? Colors.transparent : _borderColor,
+          return SizedBox(
+            height: 42,
+            child: Stack(
+              children: [
+                // Sliding selected border
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOutCubic,
+                  left: selectedTab * segmentWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.primary,
+                        width: 1,
+                      ),
+                    ),
                   ),
                 ),
-                child: Text(
-                  _tabs[i],
-                  style: TextStyle(
-                    fontFamily: selected
-                        ? FontFamily.montserratBold
-                        : FontFamily.montserratSemiBold,
-                    color: selected ? Colors.white : _textSecondary,
-                    fontSize: 11,
-                  ),
+
+                // Tab labels
+                Row(
+                  children: List.generate(_tabs.length, (i) {
+                    final selected = selectedTab == i;
+
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (selectedTab != i) {
+                            setState(() => selectedTab = i);
+                          }
+                        },
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 200),
+                            style: TextStyle(
+                              fontFamily: selected
+                                  ? FontFamily.montserratBold
+                                  : FontFamily.montserratMedium,
+                              fontSize: 11,
+                              color: selected
+                                  ? AppColors.primary
+                                  : _textSecondary,
+                            ),
+                            child: Text(_tabs[i]),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
-              ),
+              ],
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 
-  // CARD
+  Widget _buildSummary({
+    required int totalOrders,
+    required String totalAmount,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Total ${_tabs[selectedTab]} Amount',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 11,
+                    color: _textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  totalAmount,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratExtraBold,
+                    fontSize: 20,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$totalOrders Orders',
+              style: TextStyle(
+                fontFamily: FontFamily.montserratBold,
+                fontSize: 11,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryDivider() {
+    return Container(
+      width: 1,
+      height: 40,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: Colors.white.withValues(alpha: 0.25),
+    );
+  }
+
+  Widget _summaryItem({
+    required IconData icon,
+    required String value,
+    required String label,
+  }) {
+    return Row(
+      children: [
+        Container(
+          height: 38,
+          width: 38,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: Colors.white, size: 20),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratExtraBold,
+                    fontSize: 17,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratMedium,
+                  fontSize: 10,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // CARD DECORATION
 
   BoxDecoration _cardDecoration({double radius = 18}) {
     return BoxDecoration(
@@ -239,14 +431,21 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
+  // TRANSACTION CARD
+
   Widget _transactionCard(TransactionItem item) {
     final color = _colorFor(item.type);
 
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: () {
-        // Navigate to transaction details.
-      },
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TransactionDetailScreen(item: item),
+          ),
+        );
+        },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: _cardDecoration(),
@@ -254,7 +453,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           children: [
             SizedBox(
               width: 42,
-              child: Icon(_iconFor(item.type), color: color, size: 30),
+              child: Icon(
+                _iconFor(item.type),
+                color: color,
+                size: 30,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -303,12 +506,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.chevron_right_rounded, color: _textSecondary, size: 22),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: _textSecondary,
+              size: 22,
+            ),
           ],
         ),
       ),
     );
   }
+
+  // EMPTY STATE
 
   Widget _buildEmpty() {
     return Center(
