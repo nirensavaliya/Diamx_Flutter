@@ -82,30 +82,10 @@ class _LoginHeader extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 92,
-              height: 92,
-              decoration: BoxDecoration(
-                color: AppColors.white.withValues(alpha: 0.13),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.white.withValues(alpha: 0.45),
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Image.asset(AppImages.imgDiamond, fit: BoxFit.contain),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'DIAMX PRO',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratExtraBold,
-                color: AppColors.white,
-                fontSize: 30,
-                letterSpacing: 7,
-              ),
+            Image.asset(
+              AppImages.appLogoTwo,
+              width: 220,
+              fit: BoxFit.contain,
             ),
             const SizedBox(height: 8),
             Text(

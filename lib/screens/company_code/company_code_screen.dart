@@ -75,21 +75,9 @@ class _CompanyCodeHeader extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Image.asset(
-              AppImages.imgDiamond,
-              width: 92,
-              height: 68,
+              AppImages.appLogoTwo,
+              width: 220,
               fit: BoxFit.contain,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'DIAMX PRO',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratExtraBold,
-                color: AppColors.white,
-                fontSize: 30,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 6,
-              ),
             ),
             const SizedBox(height: 8),
             Text(
