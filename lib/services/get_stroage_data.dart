@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:get_storage/get_storage.dart';
 
 
@@ -69,8 +70,11 @@ class GetStorageData {
   }
 
 
-//   for testing ui
+  /// Admin UI is still under development (dummy data), so it is only
+  /// reachable in debug builds. Release/App Store builds always use the
+  /// normal user login.
   static bool verifyAdmin(String username, String password) {
+    if (!kDebugMode) return false;
     return username.trim().isNotEmpty && password.isNotEmpty;
 
     // return username == adminUsername &&

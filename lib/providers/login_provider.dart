@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -28,8 +27,6 @@ class LoginProvider extends ChangeNotifier {
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _isBranchesLoading = false;
-  int _secretTapCount = 0;
-  Timer? _secretTapResetTimer;
   String? _usernameError;
   String? _passwordError;
   String? _branchError;
@@ -51,20 +48,9 @@ class LoginProvider extends ChangeNotifier {
   Branch? get selectedBranch => _selectedBranch;
   LoginResult? get loginResult => _loginResult;
 
-  Future<bool> registerSecretTap() async {
-    _secretTapResetTimer?.cancel();
-    _secretTapResetTimer = Timer(const Duration(seconds: 2), () {
-      _secretTapCount = 0;
-    });
-
-    _secretTapCount++;
-    if (_secretTapCount >= 5) {
-      _secretTapCount = 0;
-      _secretTapResetTimer?.cancel();
-      await clientCodeStorage.clearClientCode();
-      return true;
-    }
-    return false;
+  /// Clears the saved company (client) code so the user can enter another one.
+  Future<void> changeCompanyCode() async {
+    await clientCodeStorage.clearClientCode();
   }
 
   void togglePasswordVisibility() {
@@ -292,7 +278,6 @@ class LoginProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    _secretTapResetTimer?.cancel();
     usernameController.dispose();
     passwordController.dispose();
     super.dispose();

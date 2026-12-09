@@ -45,7 +45,7 @@ class PdfService {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'DIAMX',
+                'DIAMX PRO',
                 style: pw.TextStyle(
                   color: darkEmerald,
                   fontSize: 24,

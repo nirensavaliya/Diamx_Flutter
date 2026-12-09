@@ -82,7 +82,7 @@ class _CompanyCodeHeader extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'DIAMX',
+              'DIAMX PRO',
               style: TextStyle(
                 fontFamily: FontFamily.montserratExtraBold,
                 color: AppColors.white,

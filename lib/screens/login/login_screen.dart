@@ -26,20 +26,7 @@ class LoginScreen extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () async {
-                  final shouldOpenCompanyCode =
-                      await provider.registerSecretTap();
-                  if (!context.mounted) return;
-                  if (shouldOpenCompanyCode) {
-                    Navigator.pushReplacementNamed(
-                      context,
-                      AppRoutes.companyCode,
-                    );
-                  }
-                },
-                child: Scaffold(
+              Scaffold(
                   backgroundColor: AppColors.background,
                   body: SingleChildScrollView(
                     keyboardDismissBehavior:
@@ -57,7 +44,6 @@ class LoginScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
               ),
               if (provider.isLoading)
                 const FullScreenLoader(message: 'Signing you in...'),
@@ -113,7 +99,7 @@ class _LoginHeader extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              'DIAMX',
+              'DIAMX PRO',
               style: TextStyle(
                 fontFamily: FontFamily.montserratExtraBold,
                 color: AppColors.white,
@@ -231,6 +217,29 @@ class _LoginCard extends StatelessWidget {
                   fontFamily: FontFamily.montserratSemiBold,
                   fontSize: 15,
                   letterSpacing: 1.4,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: provider.isLoading
+                  ? null
+                  : () async {
+                      await provider.changeCompanyCode();
+                      if (!context.mounted) return;
+                      Navigator.pushReplacementNamed(
+                        context,
+                        AppRoutes.companyCode,
+                      );
+                    },
+              child: Text(
+                'Change Company Code',
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratMedium,
+                  fontSize: 13,
+                  color: AppColors.primary,
                 ),
               ),
             ),
