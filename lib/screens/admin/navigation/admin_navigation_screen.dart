@@ -10,6 +10,7 @@ import 'package:diamax_flutter/screens/admin/stock/stock_screen.dart';
 import '../../../providers/admin_bottom_navigation_proivder.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
+import '../../../utills/global.dart';
 import '../dashboard/custom_app_drawer.dart';
 import '../dashboard/dashboard_screen.dart';
 
@@ -70,7 +71,8 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
           backgroundColor: AppColors.background,
 
           drawer: CustomAppDrawer(
-            onItemSelected: (index) {
+         onLogoutTap:  () => showLogoutDialog(context),
+        onItemSelected: (index) {
               provider.changeTab(index);
               _scaffoldKey.currentState?.closeDrawer();
             },

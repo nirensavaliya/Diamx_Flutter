@@ -1347,12 +1347,32 @@ class _StockBody extends StatelessWidget {
     return CommonScaffold(
       title: 'Search Stock',
       onMenuTap: onMenuTap,
+      bottomNavigationBar: _buildBottomBar(context),
       body: Container(
         color: AppColors.background,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [_buildFilterSection(context)],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomBar(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: _watch(
+                (p) => p.filteredStones.length,
+                () => _buildFilterActions(context, c.filteredStones.length),
+          ),
         ),
       ),
     );
@@ -1405,10 +1425,10 @@ class _StockBody extends StatelessWidget {
             if (c.showMoreFilters) ..._buildMoreFilters(),
 
             const SizedBox(height: 20),
-            _watch(
-                  (p) => p.filteredStones.length,
-                  () => _buildFilterActions(context, c.filteredStones.length),
-            ),
+            // _watch(
+            //       (p) => p.filteredStones.length,
+            //       () => _buildFilterActions(context, c.filteredStones.length),
+            // ),
           ],
         ],
       ),

@@ -326,7 +326,7 @@ class CustomAppDrawer extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            Navigator.pop(context);
+            // Navigator.pop(context);
             onLogoutTap?.call();
           },
           borderRadius: BorderRadius.circular(13),
