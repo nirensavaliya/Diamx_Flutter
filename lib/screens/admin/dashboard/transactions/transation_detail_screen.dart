@@ -1,16 +1,47 @@
+import 'package:diamax_flutter/models/admin_transaction_memo_model.dart';
+import 'package:diamax_flutter/providers/admin_transaction_provider.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
+import 'package:diamax_flutter/widgets/app_loader.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../CommonScaffold.dart';
 import 'transactions_screen.dart';
 
-class TransactionDetailScreen extends StatelessWidget {
+class TransactionDetailScreen extends StatefulWidget {
   final TransactionItem item;
+  final AdminMemoSummary? memoSummary;
 
-  const TransactionDetailScreen({super.key, required this.item});
+  const TransactionDetailScreen({
+    super.key,
+    required this.item,
+    this.memoSummary,
+  });
 
-  // ---------- Type ke hisab se label, icon, color ----------
+  @override
+  State<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
+  TransactionItem get item => widget.item;
+  AdminMemoSummary? get memoSummary => widget.memoSummary;
+
+  @override
+  void initState() {
+    super.initState();
+    if (memoSummary != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<AdminTransactionProvider>().loadMemoDetail(
+              memoId: memoSummary!.memoId,
+              memoNo: memoSummary!.memoNo,
+            );
+      });
+    }
+  }
+
 
   String get _typeLabel {
     switch (item.type) {
@@ -56,7 +87,6 @@ class TransactionDetailScreen extends StatelessWidget {
     }
   }
 
-  // ---------- Dummy amount calculation ----------
 
   int get _total =>
       int.tryParse(item.amount.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
@@ -78,52 +108,212 @@ class TransactionDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMemoApi = memoSummary != null;
+    final provider = isMemoApi ? context.watch<AdminTransactionProvider>() : null;
+    final stones = provider?.memoDetailStones ?? const <AdminMemoDetailStone>[];
+    final firstStone = stones.isNotEmpty ? stones.first : null;
+
+    final double totalMemoAmt = stones.fold(0.0, (s, e) => s + e.memoAmt);
+    final double totalFinalAmt = stones.isNotEmpty
+        ? stones.fold(0.0, (s, e) => s + e.finalAmt)
+        : (memoSummary?.netAmt ?? 0.0);
+    final double totalCts = stones.isNotEmpty
+        ? stones.fold(0.0, (s, e) => s + e.cts)
+        : (memoSummary?.totalCarat ?? 0.0);
+    final int totalPcs = stones.isNotEmpty
+        ? stones.fold(0, (s, e) => s + e.pcs)
+        : (memoSummary?.totalPacketPcs ?? 0);
+
     return CommonScaffold(
       title: 'Transaction Details',
       showBack: true,
       onBackTap: () => Navigator.pop(context),
-      body: Container(
-        color: AppColors.background,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 14),
-            _section(
-              icon: Icons.person_outline_rounded,
-              title: 'Party Details',
+      body: Stack(
+        children: [
+          Container(
+            color: AppColors.background,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
               children: [
-                _row('Party Name', item.party),
-                _row('Contact No.', '+91 90000 00000'),
-                _row('Email', 'accounts@example.com'),
-                _row('GSTIN', 'SAMPLE-GSTIN'),
+                _buildHeaderCard(
+                  statusText: firstStone?.status.isNotEmpty == true
+                      ? firstStone!.status
+                      : (memoSummary?.status.isNotEmpty == true
+                          ? memoSummary!.status
+                          : _statusLabel),
+                  amountText: isMemoApi
+                      ? '\$${totalFinalAmt.toStringAsFixed(2)}'
+                      : item.amount,
+                ),
+                const SizedBox(height: 14),
+                _section(
+                  icon: Icons.person_outline_rounded,
+                  title: 'Party Details',
+                  children: isMemoApi
+                      ? [
+                          _row(
+                            'Party Name',
+                            (firstStone?.partyName.isNotEmpty == true
+                                    ? firstStone!.partyName
+                                    : memoSummary!.partyName)
+                                .ifEmpty('-'),
+                          ),
+                          _row('Memo No.', memoSummary!.memoNo.ifEmpty('-')),
+                          _row('Memo Date', memoSummary!.memoDate.ifEmpty('-')),
+                          _row(
+                            'Status',
+                            (firstStone?.status.isNotEmpty == true
+                                    ? firstStone!.status
+                                    : memoSummary!.status)
+                                .ifEmpty('-'),
+                          ),
+                        ]
+                      : [
+                          _row('Party Name', item.party),
+                          _row('Contact No.', '+91 90000 00000'),
+                          _row('Email', 'accounts@example.com'),
+                          _row('GSTIN', 'SAMPLE-GSTIN'),
+                        ],
+                ),
+                // const SizedBox(height: 14),
+                // _buildShippingCard(),
+                const SizedBox(height: 14),
+                if (isMemoApi)
+                  _buildMemoStonesSection(provider!)
+                else
+                  _buildStoneCard(),
+                const SizedBox(height: 14),
+                _section(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Payment Summary',
+                  children: isMemoApi
+                      ? [
+                          _row('Total Pcs', '$totalPcs'),
+                          _row(
+                            'Total Carat',
+                            '${totalCts.toStringAsFixed(3)} ct',
+                          ),
+                          if (stones.isNotEmpty)
+                            _row(
+                              'Memo Amount',
+                              '\$${totalMemoAmt.toStringAsFixed(2)}',
+                            ),
+                          Divider(height: 18, color: AppColors.secondary),
+                          _row(
+                            'Final Amount',
+                            '\$${totalFinalAmt.toStringAsFixed(2)}',
+                            highlight: true,
+                          ),
+                        ]
+                      : [
+                          _row('Sub Total', _money(_subTotal)),
+                          _row('Discount', _money(0)),
+                          _row('GST (1.5%)', _money(_gst)),
+                          Divider(height: 18, color: AppColors.secondary),
+                          _row('Total Amount', _money(_total), highlight: true),
+                        ],
+                ),
               ],
             ),
-            const SizedBox(height: 14),
-            _buildShippingCard(),
-            const SizedBox(height: 14),
-            _buildStoneCard(),
-            const SizedBox(height: 14),
-            _section(
-              icon: Icons.receipt_long_outlined,
-              title: 'Payment Summary',
-              children: [
-                _row('Sub Total', _money(_subTotal)),
-                _row('Discount', _money(0)),
-                _row('GST (1.5%)', _money(_gst)),
-                Divider(height: 18, color: AppColors.secondary),
-                _row('Total Amount', _money(_total), highlight: true),
-              ],
-            ),
-          ],
-        ),
+          ),
+          if (isMemoApi && provider!.isMemoDetailLoading)
+            const FullScreenLoader(message: 'Loading details...'),
+        ],
       ),
+    );
+  }
+
+  Widget _buildMemoStonesSection(AdminTransactionProvider provider) {
+    if (provider.isMemoDetailLoading) {
+      return const SizedBox.shrink();
+    }
+
+    if (provider.memoDetailError != null) {
+      return _section(
+        icon: Icons.diamond_outlined,
+        title: 'Stone Details',
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              provider.memoDetailError!,
+              style: TextStyle(
+                fontFamily: FontFamily.montserratMedium,
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final stones = provider.memoDetailStones;
+    if (stones.isEmpty) {
+      return _section(
+        icon: Icons.diamond_outlined,
+        title: 'Stone Details',
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'No stone details found',
+              style: TextStyle(
+                fontFamily: FontFamily.montserratMedium,
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      children: List.generate(stones.length, (index) {
+        final s = stones[index];
+        final cutPolSym = [
+          s.cutName.ifEmpty('-'),
+          s.polishName.ifEmpty('-'),
+          s.symmName.ifEmpty('-'),
+        ].join(' / ');
+        final labCert = [
+          if (s.labName.isNotEmpty) s.labName,
+          if (s.labReportNo.isNotEmpty) s.labReportNo,
+        ].join(' • ');
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 12),
+          child: _section(
+            icon: Icons.diamond_outlined,
+            title: stones.length > 1
+                ? 'Stone Details #${index + 1}'
+                : 'Stone Details',
+            children: [
+              _row('Stone No.', s.stoneNo.ifEmpty('-')),
+              _row('Certificate', labCert.ifEmpty('-')),
+              _row('Shape', s.shapeName.ifEmpty('-')),
+              _row('Location', s.locationId.ifEmpty('-')),
+              _row('Pcs / Carat', '${s.pcs} / ${s.cts.toStringAsFixed(3)} ct'),
+              _row(
+                'Color / Clarity',
+                '${s.colorName.ifEmpty('-')} / ${s.clarityName.ifEmpty('-')}',
+              ),
+              _row('Cut / Polish / Sym', cutPolSym),
+              _row('Rate', '\$${s.memoRate.toStringAsFixed(2)}'),
+              _row('Discount', '${s.memoDiscount.toStringAsFixed(2)}%'),
+              _row('Memo Amt', '\$${s.memoAmt.toStringAsFixed(2)}'),
+              _row('Final Amt', '\$${s.finalAmt.toStringAsFixed(2)}'),
+            ],
+          ),
+        );
+      }),
     );
   }
 
   // ---------- Header ----------
 
-  Widget _buildHeaderCard() {
+  Widget _buildHeaderCard({String? statusText, String? amountText}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
@@ -173,7 +363,7 @@ class TransactionDetailScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  _statusLabel,
+                  statusText ?? _statusLabel,
                   style: TextStyle(
                     fontFamily: FontFamily.montserratBold,
                     fontSize: 10,
@@ -186,7 +376,7 @@ class TransactionDetailScreen extends StatelessWidget {
           const SizedBox(height: 14),
           Divider(height: 1, color: AppColors.secondary),
           const SizedBox(height: 10),
-          _row('Total Amount', item.amount, highlight: true),
+          _row('Total Amount', amountText ?? item.amount, highlight: true),
         ],
       ),
     );
@@ -340,4 +530,8 @@ class TransactionDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+extension _StringFallback on String {
+  String ifEmpty(String fallback) => trim().isEmpty ? fallback : trim();
 }

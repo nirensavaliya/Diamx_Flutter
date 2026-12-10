@@ -21,6 +21,7 @@ class GetStorageData {
   static const String adminPassword = 'Admin@123';
   static const String isAdminLoggedIn = 'isAdminLoggedIn';
 
+
   /// <<< To save object data --------- >>>
   static saveString(String key, value) async {
     final box = GetStorage();
@@ -74,7 +75,7 @@ class GetStorageData {
   /// reachable in debug builds. Release/App Store builds always use the
   /// normal user login.
   static bool verifyAdmin(String username, String password) {
-    if (!kDebugMode) return false;
+    // if (!kDebugMode) return false;
     return username.trim().isNotEmpty && password.isNotEmpty;
 
     // return username == adminUsername &&
@@ -87,6 +88,27 @@ class GetStorageData {
 
   static bool isAdminLogin() {
     return GetStorage().read(isAdminLoggedIn) ?? false;
+  }
+
+  /// Login API ka response (loginData) padh kar admin hai ya nahi, batata hai.
+  static bool isAdminFromLoginData() {
+    try {
+      final raw = readString(loginData);
+      if (raw == null || raw.toString().isEmpty) return false;
+
+      final decoded = raw is String ? jsonDecode(raw) : raw;
+      if (decoded is! Map) return false;
+
+      var data = Map<String, dynamic>.from(decoded);
+      // Agar response "login" key ke andar wrapped hai.
+      if (data['login'] is Map) {
+        data = Map<String, dynamic>.from(data['login'] as Map);
+      }
+
+      return data['Is_Admin'] == true || data['Is_SuperAdmin'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> adminLogout() async {

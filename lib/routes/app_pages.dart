@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../models/invoice.dart';
 import '../models/memo.dart';
+import '../providers/admin_transaction_provider.dart';
 import '../providers/bottom_navigation_provider.dart';
 import '../providers/company_code_provider.dart';
 import '../providers/invoice_office_delivery_print_provider.dart';
@@ -200,8 +201,11 @@ class AppPages {
       );
     },
 
-    AppRoutes.adminDashboard: (_)  => ChangeNotifierProvider(
-      create: (_) => AdminNavigationProvider(),
+    AppRoutes.adminDashboard: (_) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AdminNavigationProvider()),
+        ChangeNotifierProvider(create: (_) => AdminTransactionProvider()),
+      ],
       child: const AdminNavigationScreen(),
     ),
   };

@@ -1,5 +1,6 @@
 class ApiConstants {
-  static const String baseUrl = 'http://diamxapp.diamx.net/diamx-api/';
+  static const String baseUrl = 'http://local.diamx.net/diamx-api/';
+  // static const String baseUrl = 'http://diamxapp.diamx.net/diamx-api/';
 
   /// Confirm / validate product (client) id.
   static const String confirmProductId = 'confirm-product-id';
@@ -29,8 +30,12 @@ class ApiConstants {
   /// Invoice summary / list (legacy).
   static const String getInvoiceSummaryDetail = 'get-invoice-summary-detail';
 
-  /// Sale invoice delivery list / detail.
+  /// Sale invoice delivery list / detail.\
   static const String getSaleInvoiceDelivery = 'get-Sale-Invoice-Delivery';
   static const String getUserPermission = 'get-User-Form-Wise-Permission';
+  static const String getAdminMemoIssueSummary = 'get-memo-issue-summary';
+  static const String getAdminMemoIssueDetail = 'get-memo-issue-detail';
+  // ApiConstants
+  static const String getAdminSalesInvoiceSummary = 'get-sales-invoice-summary';
 
 }

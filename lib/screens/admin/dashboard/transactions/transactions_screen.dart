@@ -1,8 +1,13 @@
+import 'package:diamax_flutter/models/admin_transaction_memo_model.dart';
+import 'package:diamax_flutter/providers/admin_transaction_provider.dart';
 import 'package:diamax_flutter/screens/admin/dashboard/transactions/transation_detail_screen.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
+import 'package:diamax_flutter/widgets/app_loader.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../../models/admin_transaction_sale_model.dart';
 import '../CommonScaffold.dart';
 
 enum TransactionType { sale, memo, hold }
@@ -126,8 +131,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  String get _formattedTotalAmount {
-    final amount = _totalAmount.toInt().toString();
+  String _formattedAmount(double value) {
+    final amount = value.toInt().toString();
     final buffer = StringBuffer();
 
     for (int i = 0; i < amount.length; i++) {
@@ -145,43 +150,347 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<AdminTransactionProvider>();
+    final isSaleTab = selectedTab == 0;
+    final isMemoTab = selectedTab == 1;
+    final memoList = provider.memoList;
+    final saleList = provider.saleList;
     final list = _filtered;
+
+    final int totalOrders =
+    isSaleTab ? saleList.length : isMemoTab ? memoList.length : list.length;
+    final String summaryTotal = isSaleTab
+        ? '\$${provider.saleTotalAmount.toStringAsFixed(2)}'
+        : isMemoTab
+        ? '\$${provider.memoTotalAmount.toStringAsFixed(2)}'
+        : _formattedAmount(_totalAmount);
 
     return CommonScaffold(
       title: 'Transactions',
       onMenuTap: widget.onMenuTap,
       onBackTap: widget.onBackTap,
-      actions: [AppBarAction.filter(onTap: () {})],
-      body: Container(
-        color: AppColors.background,
-        child: Column(
+      body: Stack(
+        children: [
+          Container(
+            color: AppColors.background,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                  child: _buildTabs(),
+                ),
+
+                // SUMMARY STATISTICS
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+                  child: _buildSummary(
+                    totalOrders: totalOrders,
+                    totalAmount: summaryTotal,
+                  ),
+                ),
+
+                Expanded(
+                  child: isSaleTab
+                      ? _buildSaleList(provider, saleList)
+                      :isMemoTab
+                      ? _buildMemoList(provider, memoList)
+                      :(list.isEmpty
+                            ? _buildEmpty()
+                            : ListView.separated(
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  10,
+                                  20,
+                                  115,
+                                ),
+                                itemCount: list.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (_, i) =>
+                                    _transactionCard(list[i]),
+                              )),
+                ),
+              ],
+            ),
+          ),
+          if (isSaleTab && provider.isSaleLoading)
+            const FullScreenLoader(message: 'Loading sales...'),
+          if (isMemoTab && provider.isMemoLoading)
+            const FullScreenLoader(message: 'Loading memos...'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMemoList(
+    AdminTransactionProvider memoProvider,
+    List<AdminMemoSummary> memoList,
+  ) {
+    if (memoProvider.isMemoLoading) {
+      return const SizedBox.shrink();
+    }
+    if (memoProvider.memoError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            memoProvider.memoError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratMedium,
+              color: _textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+    if (memoList.isEmpty) {
+      return _buildEmpty();
+    }
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => context
+          .read<AdminTransactionProvider>()
+          .loadMemoSummary(forceRefresh: true),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 115),
+        itemCount: memoList.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => _memoCard(memoList[i]),
+      ),
+    );
+  }
+
+  Widget _memoCard(AdminMemoSummary memo) {
+    final color = _colorFor(TransactionType.memo);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        final adminProvider = context.read<AdminTransactionProvider>();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider.value(
+              value: adminProvider,
+              child: TransactionDetailScreen(
+                memoSummary: memo,
+                item: TransactionItem(
+                  type: TransactionType.memo,
+                  code: memo.memoNo,
+                  date: memo.memoDate,
+                  party: memo.partyName,
+                  amount: '\$${memo.netAmt.toStringAsFixed(2)}',
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: _cardDecoration(),
+        child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-              child: _buildTabs(),
-            ),
-
-            // SUMMARY STATISTICS
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-              child: _buildSummary(
-                totalOrders: list.length,
-                totalAmount: _formattedTotalAmount,
+            SizedBox(
+              width: 42,
+              child: Icon(
+                _iconFor(TransactionType.memo),
+                color: color,
+                size: 30,
               ),
             ),
-
+            const SizedBox(width: 10),
             Expanded(
-              child: list.isEmpty
-                  ? _buildEmpty()
-                  : ListView.separated(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 115),
-                itemCount: list.length,
-                separatorBuilder: (_, __) =>
-                const SizedBox(height: 12),
-                itemBuilder: (_, i) => _transactionCard(list[i]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    memo.partyName.isNotEmpty ? memo.partyName : '-',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratBold,
+                      color: _textPrimary,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${memo.memoNo} • ${memo.status}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratSemiBold,
+                      color: _textPrimary,
+                      fontSize: 10,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${memo.memoDate} • ${memo.totalPacketPcs} Pcs • ${memo.totalCarat.toStringAsFixed(3)} Cts',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratRegular,
+                      color: _textSecondary,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 8),
+            Text(
+              '\$${memo.netAmt.toStringAsFixed(2)}',
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: FontFamily.montserratBold,
+                color: _textPrimary,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: _textSecondary,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSaleList(
+      AdminTransactionProvider provider,
+      List<AdminSaleInvoiceSummary> saleList,
+      ) {
+    if (provider.isSaleLoading) return const SizedBox.shrink();
+    if (provider.saleError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            provider.saleError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratMedium,
+              color: _textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+    if (saleList.isEmpty) return _buildEmpty();
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => context
+          .read<AdminTransactionProvider>()
+          .loadSaleSummary(forceRefresh: true),
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 115),
+        itemCount: saleList.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
+        itemBuilder: (_, i) => _saleCard(saleList[i]),
+      ),
+    );
+  }
+
+  Widget _saleCard(AdminSaleInvoiceSummary sale) {
+    final color = _colorFor(TransactionType.sale);
+    final amount = '\$${sale.netAmt.toStringAsFixed(2)}';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        final adminProvider = context.read<AdminTransactionProvider>();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider.value(
+              value: adminProvider,
+              child: TransactionDetailScreen(
+                item: TransactionItem(
+                  type: TransactionType.sale,
+                  code: sale.invoiceNo,
+                  date: sale.invoiceDate,
+                  party: sale.partyName,
+                  amount: amount,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: _cardDecoration(),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 42,
+              child: Icon(_iconFor(TransactionType.sale), color: color, size: 30),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sale.partyName.isNotEmpty ? sale.partyName : '-',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratBold,
+                      color: _textPrimary,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${sale.invoiceNo} • ${sale.status}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratSemiBold,
+                      color: _textPrimary,
+                      fontSize: 10,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${sale.invoiceDate} • ${sale.totalPacketPcs} Pcs • ${sale.totalCarat.toStringAsFixed(3)} Cts',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratRegular,
+                      color: _textSecondary,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              amount,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: FontFamily.montserratBold,
+                color: _textPrimary,
+                fontSize: 11,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, color: _textSecondary, size: 22),
           ],
         ),
       ),
@@ -237,9 +546,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          if (selectedTab != i) {
-                            setState(() => selectedTab = i);
-                          }
+                          setState(() => selectedTab = i);
+                          final p = context.read<AdminTransactionProvider>();
+                          if (i == 0) p.loadSaleSummary();
+                          if (i == 1) p.loadMemoSummary();
                         },
                         child: Center(
                           child: AnimatedDefaultTextStyle(
@@ -465,7 +775,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _labelFor(item.type),
+                    item.party,
                     style: TextStyle(
                       fontFamily: FontFamily.montserratBold,
                       color: _textPrimary,

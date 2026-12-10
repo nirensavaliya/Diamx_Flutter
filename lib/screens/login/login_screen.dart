@@ -232,21 +232,7 @@ class _LoginCard extends StatelessWidget {
   Future<void> _submit(BuildContext context) async {
     FocusScope.of(context).unfocus();
 
-    // Check admin credentials first.
-    final isAdmin = GetStorageData.verifyAdmin(
-      provider.usernameController.text.trim(),
-      provider.passwordController.text,
-    );
-
-    if (isAdmin) {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.adminDashboard,
-            (route) => false,
-      );
-      return;
-    }
-    // Existing normal user login remains unchanged.
+    // Admin ho ya normal user, login API dono ke liye chalegi.
     final success = await provider.login();
 
     if (!context.mounted) return;
@@ -261,12 +247,61 @@ class _LoginCard extends StatelessWidget {
       return;
     }
 
+    // API response se admin check, aur flag save/clear.
+    final isAdmin = GetStorageData.isAdminFromLoginData();
+    if (isAdmin) {
+      await GetStorageData.saveAdminLogin();
+    } else {
+      await GetStorageData.adminLogout();
+    }
+
+    if (!context.mounted) return;
+
     Navigator.pushNamedAndRemoveUntil(
       context,
-      AppRoutes.main,
+      isAdmin ? AppRoutes.adminDashboard : AppRoutes.adminDashboard,
           (route) => false,
     );
   }
+
+  // Future<void> _submit(BuildContext context) async {
+  //   FocusScope.of(context).unfocus();
+  //
+  //   // Check admin credentials first.
+  //   final isAdmin = GetStorageData.verifyAdmin(
+  //     provider.usernameController.text.trim(),
+  //     provider.passwordController.text,
+  //   );
+  //
+  //   if (isAdmin) {
+  //     Navigator.pushNamedAndRemoveUntil(
+  //       context,
+  //       AppRoutes.adminDashboard,
+  //           (route) => false,
+  //     );
+  //     return;
+  //   }
+  //   // Existing normal user login remains unchanged.
+  //   final success = await provider.login();
+  //
+  //   if (!context.mounted) return;
+  //
+  //   if (!success) {
+  //     final message = provider.loginError;
+  //     if (message != null && message.isNotEmpty) {
+  //       ScaffoldMessenger.of(context).showSnackBar(
+  //         SnackBar(content: Text(message)),
+  //       );
+  //     }
+  //     return;
+  //   }
+  //
+  //   Navigator.pushNamedAndRemoveUntil(
+  //     context,
+  //     AppRoutes.main,
+  //         (route) => false,
+  //   );
+  // }
 }
 
 class _BranchDropdown extends StatelessWidget {

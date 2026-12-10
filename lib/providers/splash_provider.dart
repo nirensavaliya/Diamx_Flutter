@@ -28,10 +28,12 @@ class SplashProvider extends ChangeNotifier {
           token.isNotEmpty &&
           loginData != null &&
           loginData.isNotEmpty) {
-        _navigationService.offAllNamed(AppRoutes.main);
+        _navigationService.offAllNamed(
+          GetStorageData.isAdminLogin() ? AppRoutes.adminDashboard : AppRoutes.adminDashboard,
+          // GetStorageData.isAdminLogin() ? AppRoutes.adminDashboard : AppRoutes.main,
+        );
         return;
       }
-
       // Client code already saved → login (logout does not clear this)
       final savedCode = await clientCodeStorage.getClientCode();
       if (savedCode != null && savedCode.isNotEmpty) {
