@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/login_provider.dart';
+import '../../providers/permission_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../models/branch.dart';
 import '../../services/get_stroage_data.dart';
@@ -257,10 +258,24 @@ class _LoginCard extends StatelessWidget {
 
     if (!context.mounted) return;
 
+    // Form permissions ke hisaab se landing: Dashboard → admin, DeliveryDashboard → main.
+    final landingRoute = PermissionProvider.resolveLandingRoute();
+    if (landingRoute == null) {
+      // Koi permission nahi → session clear karke login par hi rakho.
+      await GetStorageData.clearLoginSession();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No access. Please contact your administrator.'),
+        ),
+      );
+      return;
+    }
+
     Navigator.pushNamedAndRemoveUntil(
       context,
-      isAdmin ? AppRoutes.adminDashboard : AppRoutes.adminDashboard,
-          (route) => false,
+      landingRoute,
+      (route) => false,
     );
   }
 

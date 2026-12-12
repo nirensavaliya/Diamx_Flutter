@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../constant/api_constants.dart';
+import '../models/admin_transaction_hold_model.dart';
 import '../models/admin_transaction_memo_model.dart';
 import '../models/admin_transaction_sale_model.dart';
 import '../models/login.dart';
@@ -13,7 +14,9 @@ class AdminTransactionProvider extends ChangeNotifier {
   AdminTransactionProvider({
     this.clientCodeStorage = const ClientCodeStorage(),
     ApiService? apiService,
-  }) : apiService = apiService ?? ApiService.shared();
+  }) : apiService = apiService ?? ApiService.shared(){
+    loadSaleSummary();
+  }
 
   final ClientCodeStorage clientCodeStorage;
   final ApiService apiService;
@@ -72,6 +75,38 @@ class AdminTransactionProvider extends ChangeNotifier {
 
   double get saleTotalAmount =>
       _saleList.fold(0.0, (sum, item) => sum + item.netAmt);
+
+// get-hold-summary
+  List<AdminHoldSummary> _holdList = [];
+  bool _isHoldLoading = false;
+  String? _holdError;
+  bool _hasLoadedHold = false;
+
+  String _holdTransactionNo = '';
+  String _holdPartyIds = '';
+  String _holdStatus = '';
+  String _holdCertificateStatus = '';
+  String _holdFromDate = '';
+  String _holdToDate = '';
+
+  List<AdminHoldSummary> get holdList => List.unmodifiable(_holdList);
+  bool get isHoldLoading => _isHoldLoading;
+  String? get holdError => _holdError;
+  bool get hasLoadedHold => _hasLoadedHold;
+
+  double get holdTotalAmount =>
+      _holdList.fold(0.0, (sum, item) => sum + item.totalAmt);
+
+ //get-hold-details
+  List<AdminHoldDetailStone> _holdDetailStones = [];
+  bool _isHoldDetailLoading = false;
+  String? _holdDetailError;
+
+  List<AdminHoldDetailStone> get holdDetailStones =>
+      List.unmodifiable(_holdDetailStones);
+  bool get isHoldDetailLoading => _isHoldDetailLoading;
+  String? get holdDetailError => _holdDetailError;
+
 
   LoginUser? _readSavedLoginUser() {
     final raw = GetStorageData.readString(GetStorageData.loginData);
@@ -138,6 +173,8 @@ class AdminTransactionProvider extends ChangeNotifier {
         },
         'Product_ID': productId,
       };
+
+      print('loadMemoSummary-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
 
       final response = await apiService.postRequest(
         ApiConstants.getAdminMemoIssueSummary,
@@ -213,6 +250,8 @@ class AdminTransactionProvider extends ChangeNotifier {
         },
         'Product_ID': productId,
       };
+
+      print('loadMemoDetail-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
 
       final response = await apiService.postRequest(
         ApiConstants.getAdminMemoIssueDetail,
@@ -302,6 +341,8 @@ class AdminTransactionProvider extends ChangeNotifier {
         'Product_ID': productId,
       };
 
+      print('loadSaleSummary-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
+
       final response = await apiService.postRequest(
         ApiConstants.getAdminSalesInvoiceSummary,
         data: requestData,
@@ -332,6 +373,168 @@ class AdminTransactionProvider extends ChangeNotifier {
       _saleError = 'Unable to load sales. Please try again.';
     } finally {
       _isSaleLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadHoldSummary({
+    String? transactionNo,
+    String? partyIds,
+    String? status,
+    String? certificateStatus,
+    String? fromDate,
+    String? toDate,
+    bool forceRefresh = false,
+  }) async {
+    if (_isHoldLoading) return;
+    final hasNewFilter = transactionNo != null || partyIds != null ||
+        status != null || certificateStatus != null ||
+        fromDate != null || toDate != null;
+    if (_hasLoadedHold && !forceRefresh && !hasNewFilter) return;
+
+    if (transactionNo != null) _holdTransactionNo = transactionNo;
+    if (partyIds != null) _holdPartyIds = partyIds;
+    if (status != null) _holdStatus = status;
+    if (certificateStatus != null) _holdCertificateStatus = certificateStatus;
+    if (fromDate != null) _holdFromDate = fromDate;
+    if (toDate != null) _holdToDate = toDate;
+
+    _isHoldLoading = true;
+    _holdError = null;
+    notifyListeners();
+
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) {
+        _holdError = 'Login session not found. Please login again.';
+        return;
+      }
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) {
+        _holdError = 'Product id not found.';
+        return;
+      }
+
+      final requestData = {
+        'login': loginUser.toJson(),
+        'filters': {
+          'Hold_Transaction_No': _holdTransactionNo,
+          'PartyIDs': _holdPartyIds,
+          'Status': _holdStatus,
+          'CertificateStatus': _holdCertificateStatus,
+          'FromDate': _holdFromDate,
+          'ToDate': _holdToDate,
+        },
+        'Product_ID': productId,
+      };
+
+      print('loadHoldSummary-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
+
+
+      final response = await apiService.postRequest(
+        ApiConstants.getAdminHoldSummary,
+        data: requestData,
+      );
+
+      final raw = response.data;
+      if (raw is! Map) {
+        _holdError = 'Invalid response from server';
+        return;
+      }
+
+      final parsed = AdminHoldSummaryResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+
+      if (!parsed.isValidSuccess) {
+        _holdError = parsed.error.isNotEmpty
+            ? parsed.error
+            : (parsed.message.isNotEmpty
+            ? parsed.message
+            : 'Unable to load holds');
+      } else {
+        _holdList = parsed.rows;
+        _hasLoadedHold = true;
+      }
+    } catch (e) {
+      debugPrint('Admin hold summary ERROR: $e');
+      _holdError = 'Unable to load holds. Please try again.';
+    } finally {
+      _isHoldLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadHoldDetail({
+    required int holdId,
+    required String holdNo,
+  }) async {
+    _isHoldDetailLoading = true;
+    _holdDetailError = null;
+    _holdDetailStones = [];
+    notifyListeners();
+
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) {
+        _holdDetailError = 'Login session not found. Please login again.';
+        return;
+      }
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) {
+        _holdDetailError = 'Product id not found.';
+        return;
+      }
+
+      final requestData = {
+        'login': loginUser.toJson(),
+        'filters': {
+          'Hold_ID': holdId,
+          'Hold_Transaction_No': holdNo,
+          'PartyIDs': '',
+          'Status': '',
+          'CertificateStatus': '',
+          'FromDate': '',
+          'ToDate': '',
+        },
+        'Product_ID': productId,
+      };
+
+      print('loadHoldDetail-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
+
+      final response = await apiService.postRequest(
+        ApiConstants.getHoldDetail,
+        data: requestData,
+      );
+
+      final raw = response.data;
+      debugPrint('Admin hold detail RAW: $raw');
+
+      if (raw is! Map) {
+        _holdDetailError = 'Invalid response from server';
+        return;
+      }
+
+      final parsed = AdminHoldDetailResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+
+      if (!parsed.isValidSuccess) {
+        _holdDetailError = parsed.error.isNotEmpty
+            ? parsed.error
+            : (parsed.message.isNotEmpty
+            ? parsed.message
+            : 'Unable to load hold details');
+      } else {
+        _holdDetailStones = parsed.rows;
+      }
+    } catch (e) {
+      debugPrint('Admin hold detail ERROR: $e');
+      _holdDetailError = 'Unable to load hold details. Please try again.';
+    } finally {
+      _isHoldDetailLoading = false;
       notifyListeners();
     }
   }

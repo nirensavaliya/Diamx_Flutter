@@ -3,7 +3,14 @@ import 'package:animated_notch_bottom_bar/animated_notch_bottom_bar/animated_not
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:diamax_flutter/providers/jewellery_transaction_provider.dart';
+import 'package:diamax_flutter/routes/app_routes.dart';
+import 'package:diamax_flutter/providers/mix_transaction_provider.dart';
+import 'package:diamax_flutter/providers/rough_transaction_provider.dart';
 import 'package:diamax_flutter/screens/admin/dashboard/transactions/transactions_screen.dart';
+import 'package:diamax_flutter/screens/admin/jewellery/jewellery_transactions_screen.dart';
+import 'package:diamax_flutter/screens/admin/mix-memo/mix_transactions_screen.dart';
+import 'package:diamax_flutter/screens/admin/rough-memo/rough_transactions_screen.dart';
 import 'package:diamax_flutter/screens/admin/reports/reports_screen.dart';
 import 'package:diamax_flutter/screens/admin/stock/stock_screen.dart';
 
@@ -71,10 +78,60 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
           backgroundColor: AppColors.background,
 
           drawer: CustomAppDrawer(
-         onLogoutTap:  () => showLogoutDialog(context),
-        onItemSelected: (index) {
-              provider.changeTab(index);
+            onLogoutTap: () => showLogoutDialog(context),
+            onItemSelected: (index) {
               _scaffoldKey.currentState?.closeDrawer();
+
+              // Drawer 0-3 delivery screens hain: bottom tab nahi, seedha screen open
+              const deliveryRoutes = <int, String>{
+                0: AppRoutes.memo,
+                1: AppRoutes.invoiceList,
+                2: AppRoutes.memoOfficeDelivery,
+                3: AppRoutes.invoiceOfficeDelivery,
+              };
+              final deliveryRoute = deliveryRoutes[index];
+              if (deliveryRoute != null) {
+                Navigator.pushNamed(context, deliveryRoute);
+                return;
+              }
+
+              if (index == 4) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider(
+                      create: (_) => JewelleryTransactionProvider(),
+                      child: const JewelleryTransactionsScreen(),
+                    ),
+                  ),
+                );
+                return;
+              }
+              if (index == 5) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider(
+                      create: (_) => MixTransactionProvider(),
+                      child: const MixTransactionsScreen(),
+                    ),
+                  ),
+                );
+                return;
+              }
+              if (index == 6) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider(
+                      create: (_) => RoughTransactionProvider(),
+                      child: const RoughTransactionsScreen(),
+                    ),
+                  ),
+                );
+                return;
+              }
+              provider.changeTab(index);
             },
           ),
 

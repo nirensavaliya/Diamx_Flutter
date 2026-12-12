@@ -114,4 +114,16 @@ class GetStorageData {
   static Future<void> adminLogout() async {
     await GetStorage().remove(isAdminLoggedIn);
   }
+
+  /// Login session poori tarah clear karta hai (token, login data, permissions, admin flag).
+  static Future<void> clearLoginSession() async {
+    await removeData(loginData);
+    await removeData(formPermissions);
+    await removeData(token);
+    await removeData(userId);
+    await removeData(currencyCode);
+    await removeData(userType);
+    await removeData(isOtpVerified);
+    await adminLogout();
+  }
 }

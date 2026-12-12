@@ -35,7 +35,28 @@ class ApiConstants {
   static const String getUserPermission = 'get-User-Form-Wise-Permission';
   static const String getAdminMemoIssueSummary = 'get-memo-issue-summary';
   static const String getAdminMemoIssueDetail = 'get-memo-issue-detail';
-  // ApiConstants
   static const String getAdminSalesInvoiceSummary = 'get-sales-invoice-summary';
+  static const String getAdminHoldSummary = 'get-hold-summary';
+  static const String getHoldDetail = 'get-hold-detail';
+  static const String stockSearchGetData = 'stock-search-getdata';
+  static const String getSearchStockDetails = 'get-Search-Stock-Details';
+  static const String getJewelleryMemoIssueSummary = 'get-jewellery-memo-issue-summary';
+  static const String getJewelleryMemoIssueDetail = 'get-jewellery-memo-issue-detail';
+  static const String getJewellerySalesInvoiceSummary = 'get-jewellery-sales-invoice-summary';
+  static const String getJewelleryHoldSummary = 'get-jewellery-hold-summary';
+  static const String getJewelleryHoldDetail = 'get-jewellery-hold-detail';
+  static const String getMixMemoIssueSummary = 'get-mix-memo-issue-summary';
+  static const String getMixMemoIssueDetail = 'get-mix-memo-issue-detail';
+  static const String getMixSalesInvoiceSummary = 'get-mix-sales-invoice-summary';
+  static const String getMixSalesInvoiceDetail = 'get-mix-sales-invoice-detail';
+  static const String getRoughMemoIssueSummary = 'get-rough-memo-issue-summary';
+  static const String getRoughMemoIssueDetail = 'get-rough-memo-issue-detail';
+  static const String getRoughSalesInvoiceSummary = 'get-rough-sales-invoice-summary';
+  static const String getRoughSalesInvoiceDetail = 'get-rough-sales-invoice-detail';
+  static const String getJewellerySalesInvoiceDetail = 'get-jewellery-sales-invoice-detail';
+  static const String getDashboardStock = 'get-dashboard-stock';
+
+  /// Stock search filters ka live total count (Search button ka badge).
+  static const String stockCount = 'stock-count';
 
 }

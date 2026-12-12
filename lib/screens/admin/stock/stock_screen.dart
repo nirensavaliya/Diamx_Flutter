@@ -1277,14 +1277,17 @@
 // }
 
 
+import 'package:diamax_flutter/screens/admin/stock/jewellery-tab/jewellery_stock_filter_view.dart';
 import 'package:diamax_flutter/screens/admin/stock/stock_search_result_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../providers/jewellery_stock_provider.dart';
 import '../../../providers/stock_provider.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../dashboard/CommonScaffold.dart';
+import 'jewellery-tab/jewellery_stock_result_screen.dart';
 
 // ---------------------------------------------------------------------------
 // Stock Search Screen (UI only - all state lives in StockProvider)
@@ -1297,13 +1300,24 @@ class StockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<StockProvider>(
-      create: (_) => StockProvider(),
-      child: Builder(
-        builder: (context) => _StockBody(
-          c: context.read<StockProvider>(),
-          onMenuTap: onMenuTap,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<StockProvider>(create: (_) => StockProvider()),
+        ChangeNotifierProvider<JewelleryStockProvider>(
+          create: (_) => JewelleryStockProvider(),
         ),
+      ],
+      child: Builder(
+        builder: (context) {
+          final provider = context.read<StockProvider>();
+          final tab = context.select<StockProvider, int>((p) => p.tab);
+          return _StockBody(
+            c: provider,
+            onMenuTap: onMenuTap,
+            tab: tab,
+            onTabChanged: provider.setTab,
+          );
+        },
       ),
     );
   }
@@ -1312,16 +1326,27 @@ class StockScreen extends StatelessWidget {
 class _StockBody extends StatelessWidget {
   final VoidCallback? onMenuTap;
   final StockProvider c;
+  final int tab;
+  final ValueChanged<int> onTabChanged;
 
-  const _StockBody({required this.c, this.onMenuTap});
+  const _StockBody({
+    required this.c,
+    required this.tab,
+    required this.onTabChanged,
+    this.onMenuTap,
+  });
+
+
 
   void _onSearch(BuildContext context) {
     FocusScope.of(context).unfocus();
+    final p = context.read<StockProvider>();
+    p.searchStocks();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ChangeNotifierProvider.value(
-          value: c,
+          value: p,
           child: const StockSearchResultScreen(),
         ),
       ),
@@ -1338,22 +1363,136 @@ class _StockBody extends StatelessWidget {
     );
   }
 
+  static const List<String> _tabs = ['Diamond', 'Jewellery'];
+  static const List<IconData> _tabIcons = [
+    Icons.diamond_outlined,
+    Icons.auto_awesome_rounded,
+  ];
   // -------------------------------------------------------------------------
   // Build
   // -------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
+    final isDiamond = tab == 0;
+
     return CommonScaffold(
       title: 'Search Stock',
       onMenuTap: onMenuTap,
-      bottomNavigationBar: _buildBottomBar(context),
+      bottomNavigationBar: isDiamond
+          ? _buildBottomBar(context)
+          : _buildJewelleryBottomBar(context),
       body: Container(
         color: AppColors.background,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          children: [_buildFilterSection(context)],
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
+              child: _buildTabs(context),
+            ),
+            Expanded(
+              child: isDiamond
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [_buildFilterSection(context)],
+                    )
+                  : const JewelleryStockFilterView(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJewelleryBottomBar(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      context.read<JewelleryStockProvider>().resetFilters(),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Reset'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.navy,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: shape,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Material(
+                  color: AppColors.navy,
+                  borderRadius: BorderRadius.circular(10),
+                  elevation: 2,
+                  shadowColor: AppColors.navy.withValues(alpha: 0.25),
+                  child: InkWell(
+                    onTap: () {
+                      FocusScope.of(context).unfocus();
+                      _onJewellerySearch(context);
+                      // TODO: Connect jewellery stock search API when ready
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      height: 48,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Search',
+                            style: TextStyle(
+                              fontFamily: FontFamily.montserratBold,
+                              fontSize: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _onJewellerySearch(BuildContext context) {
+    FocusScope.of(context).unfocus();
+    final p = context.read<JewelleryStockProvider>();
+    p.searchJewelleryStocks();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: p,
+          child: const JewelleryStockResultScreen(),
         ),
       ),
     );
@@ -1369,10 +1508,129 @@ class _StockBody extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: _watch(
-                (p) => p.filteredStones.length,
-                () => _buildFilterActions(context, c.filteredStones.length),
+          child: ValueListenableBuilder<int>(
+            valueListenable: c.liveStockCount,
+            builder: (_, count, child) => _buildFilterActions(context, count),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabs(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: LayoutBuilder(
+        builder: (_, constraints) {
+          final segmentWidth = constraints.maxWidth / _tabs.length;
+
+          return SizedBox(
+            height: 42,
+            child: Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOutCubic,
+                  left: tab * segmentWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.navy,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: List.generate(_tabs.length, (i) {
+                    final selected = tab == i;
+                    final color = selected ? Colors.white : AppColors.muted;
+
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (tab == i) return;
+                          FocusScope.of(context).unfocus();
+                          onTabChanged(i);
+                        },
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(_tabIcons[i], size: 16, color: color),
+                              const SizedBox(width: 6),
+                              AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 200),
+                                style: TextStyle(
+                                  fontFamily: selected
+                                      ? FontFamily.montserratBold
+                                      : FontFamily.montserratMedium,
+                                  fontSize: 12,
+                                  color: color,
+                                ),
+                                child: Text(_tabs[i]),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildJewelleryPlaceholder() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.navy.withValues(alpha: 0.07),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                size: 34,
+                color: AppColors.navy,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Jewellery Stock',
+              style: TextStyle(
+                fontFamily: FontFamily.montserratBold,
+                fontSize: 15,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Jewellery stock search coming soon',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: FontFamily.montserratMedium,
+                fontSize: 12,
+                color: AppColors.muted,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -2131,27 +2389,29 @@ class _StockBody extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(width: 7),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
+                    if (resultCount > 0) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
                         ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$resultCount',
-                        style: TextStyle(
-                          fontFamily: FontFamily.montserratBold,
-                          fontSize: 10,
-                          color: Colors.white,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$resultCount',
+                          style: TextStyle(
+                            fontFamily: FontFamily.montserratBold,
+                            fontSize: 10,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

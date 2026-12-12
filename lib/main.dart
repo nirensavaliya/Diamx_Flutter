@@ -1,4 +1,5 @@
 import 'package:diamax_flutter/routes/app_pages.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_storage/get_storage.dart';
@@ -58,7 +59,14 @@ class MyApp extends StatelessWidget {
             secondary: AppColors.secondary,
             surface: AppColors.surface,
           ),
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            },
+          ),
         ),
+
       ),
     );
   }

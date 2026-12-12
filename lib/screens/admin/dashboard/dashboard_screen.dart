@@ -4,10 +4,15 @@ import 'package:diamax_flutter/utills/app_images.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../models/branch.dart';
+import '../../../models/dashboard_stock_model.dart';
+import '../../../providers/dashboard_stock_provider.dart';
 import '../../../services/api_service.dart';
+import '../../../services/client_code_storage.dart';
 import '../../../services/get_stroage_data.dart';
+import '../../../widgets/app_loader.dart';
 import 'CommonScaffold.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -41,7 +46,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Color get _borderColor => AppColors.secondary.withValues(alpha: 0.85);
 
   List<Branch> _branches = [];
-  int? _selectedBranchId; // 0 = All Branches
+  int? _selectedBranchId;
   bool _branchLoading = false;
   String? _branchError;
 
@@ -49,6 +54,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadBranches();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context
+            .read<DashboardStockProvider>()
+            .loadDashboardStock(branchId: _selectedBranchId);
+      }
+    });
   }
 
   Future<void> _loadBranches() async {
@@ -58,7 +70,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
 
     try {
-      // Saved login data (stored as JSON string)
       final rawLogin = GetStorageData.readString(GetStorageData.loginData);
       Map<String, dynamic> loginJson = {};
       if (rawLogin is String && rawLogin.isNotEmpty) {
@@ -67,7 +78,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         loginJson = Map<String, dynamic>.from(rawLogin);
       }
 
-      final productId = loginJson['Product_ID']?.toString() ?? '';
+      final savedCode = await const ClientCodeStorage().getClientCode();
+      final productId = (savedCode != null && savedCode.isNotEmpty)
+          ? savedCode
+          : (loginJson['Product_ID']?.toString() ?? '');
 
       final res = await ApiService.shared().getAllBranch(
         loginJson: loginJson,
@@ -79,9 +93,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (res.hasError) {
         setState(() => _branchError = res.error);
       } else {
+        final loginMap = loginJson['login'] is Map
+            ? Map<String, dynamic>.from(loginJson['login'] as Map)
+            : loginJson;
+        final loginBranchId = int.tryParse(
+          loginMap['Branch_Id']?.toString() ?? '',
+        );
+        final hasLoginBranch = loginBranchId != null &&
+            res.result.any((b) => b.ledgerId == loginBranchId);
+
         setState(() {
           _branches = res.result;
-          _selectedBranchId ??= 0; // default "All Branches"
+          _selectedBranchId ??= hasLoginBranch ? loginBranchId : 0;
         });
       }
     } catch (e) {
@@ -112,6 +135,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dashboardProvider = context.watch<DashboardStockProvider>();
+
     return CommonScaffold(
       title: 'Dashboard',
       // Open navigation drawer
@@ -138,11 +163,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           'Your business performance at a glance',
                         ),
                         const SizedBox(height: 14),
-                        _buildSummaryCards(),
+                        _buildSummaryCards(dashboardProvider),
                         const SizedBox(height: 26),
-                        _buildSalesChart(),
+                        _buildSalesChart(dashboardProvider),
                         const SizedBox(height: 20),
-                        _buildRecentTransactions(),
+                        _buildRecentTransactions(dashboardProvider),
                       ],
                     ),
                   ),
@@ -150,6 +175,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
+          if (dashboardProvider.isLoading)
+            const FullScreenLoader(message: 'Loading dashboard...'),
         ],
       ),
     );
@@ -225,19 +252,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 fontSize: 13,
               ),
             ),
-            const Spacer(),
-            if (_branchError != null)
-              GestureDetector(
-                onTap: _loadBranches,
-                child: Text(
-                  'Retry',
-                  style: TextStyle(
-                    fontFamily: FontFamily.montserratBold,
-                    color: AppColors.primary,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -276,8 +290,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         setState(() {
                           _selectedBranchId = e.key;
                         });
-
-                        // Reload dashboard data using _selectedBranchId
+                        context
+                            .read<DashboardStockProvider>()
+                            .loadDashboardStock(branchId: e.key);
                       },
                       style: ButtonStyle(
                         minimumSize: const WidgetStatePropertyAll(
@@ -396,7 +411,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   } // SUMMARY CARDS
 
-  Widget _buildSummaryCards() {
+  String _fmtAmt(double v) {
+    final fixed = v.toStringAsFixed(2);
+    final parts = fixed.split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return '$intPart.${parts[1]}';
+  }
+
+  String _fmtCts(double v) => v.toStringAsFixed(2);
+
+  String _fmtDate(DateTime? d) {
+    if (d == null) return '-';
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '$dd/$mm/${d.year}';
+  }
+
+  Widget _buildSummaryCards(DashboardStockProvider p) {
+    final polish = p.polishDiamond;
+    final jewellery = p.jewelleryStock;
+    final loose = p.looseDiamond;
+
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -409,37 +447,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         _summaryCard(
           title: 'Polish Diamond',
-          value: '5,250',
-          ct: '1,245.60',
+          value: _fmtAmt(polish?.amount ?? 0),
+          ct: _fmtCts(polish?.cts ?? 0),
           assetIcon: AppImages.polishDiamond,
           iconColor: blue,
           positive: true,
-          pcs: '125',
-
+          pcs: '${polish?.pcs ?? 0}',
         ),
         _summaryCard(
           title: 'Jewellery',
-          value: '1,480',
-          ct: '320.45',
+          value: _fmtAmt(jewellery?.amount ?? 0),
+          ct: _fmtCts(jewellery?.cts ?? 0),
           assetIcon: AppImages.jewellery,
           iconColor: orange,
           positive: true,
-          pcs: '85',
+          pcs: '${jewellery?.pcs ?? 0}',
         ),
         _summaryCard(
           title: 'Loose Diamond',
-          value: '3,120',
-          ct: '780.10',
-          pcs: '210',
+          value: _fmtAmt(loose?.amount ?? 0),
+          ct: _fmtCts(loose?.cts ?? 0),
+          pcs: '${loose?.pcs ?? 0}',
           assetIcon: AppImages.looseDiamond,
           iconColor: purple,
           positive: false,
         ),
         _summaryCard(
           title: 'Total Sales',
-          value: '8,980',
-          ct: '2,346.15',
-          pcs: '420',
+          value: _fmtAmt(p.totalSalesAmount),
+          ct: _fmtCts(p.totalSalesCts),
+          pcs: '${p.totalSalesPcs}',
           assetIcon: AppImages.totalSales,
           iconColor: green,
           positive: true,
@@ -546,7 +583,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // SALES CHART
 
-  Widget _buildSalesChart() {
+  Widget _buildSalesChart(DashboardStockProvider p) {
+    final chartPoints = p.chartLast7;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 17, 16, 13),
@@ -569,7 +608,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                     Text(
-                      'Performance over the last 7 days',
+                      'Last ${chartPoints.length} available dates',
                       style: TextStyle(
                         fontFamily: FontFamily.montserratRegular,
                         color: _textSecondary,
@@ -588,9 +627,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SizedBox(
             height: 155,
             width: double.infinity,
-            child: CustomPaint(
-              painter: SalesChartPainter(salesColor: blue, memoColor: orange),
-            ),
+            child: chartPoints.isEmpty
+                ? Center(
+                    child: Text(
+                      'No chart data available',
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratMedium,
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  )
+                : CustomPaint(
+                    painter: SalesChartPainter(
+                      salesColor: blue,
+                      memoColor: orange,
+                      points: chartPoints,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -625,33 +679,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // RECENT TRANSACTIONS
   // -------------------------------------------------------------------------
 
-  Widget _buildRecentTransactions() {
-    final transactions = [
-      {
-        'type': 'Sale',
-        'code': 'PS/1473',
-        'date': '30/11/2026',
-        'amount': '₹2,45,000',
-        'icon': Icons.diamond_outlined,
-        'color': blue,
-      },
-      {
-        'type': 'Memo',
-        'code': 'M/954',
-        'date': '30/11/2026',
-        'amount': '₹85,000',
-        'icon': Icons.description_outlined,
-        'color': purple,
-      },
-      {
-        'type': 'Hold',
-        'code': 'H/203',
-        'date': '30/11/2026',
-        'amount': '₹1,20,000',
-        'icon': Icons.hourglass_bottom_rounded,
-        'color': orange,
-      },
-    ];
+  IconData _transactionIcon(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('sale')) return Icons.diamond_outlined;
+    if (lower.contains('memo')) return Icons.description_outlined;
+    if (lower.contains('hold')) return Icons.hourglass_bottom_rounded;
+    return Icons.receipt_long_outlined;
+  }
+
+  Color _transactionColor(String type) {
+    final lower = type.toLowerCase();
+    if (lower.contains('sale')) return blue;
+    if (lower.contains('memo')) return purple;
+    if (lower.contains('hold')) return orange;
+    return green;
+  }
+
+  Widget _buildRecentTransactions(DashboardStockProvider p) {
+    final transactions = p.transactions;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,26 +745,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
           decoration: _cardDecoration(radius: 19),
-          child: Column(
-            children: List.generate(transactions.length, (index) {
-              final transaction = transactions[index];
-
-              return Column(
-                children: [
-                  _transactionRow(
-                    icon: transaction['icon'] as IconData,
-                    iconColor: transaction['color'] as Color,
-                    type: transaction['type'] as String,
-                    code: transaction['code'] as String,
-                    date: transaction['date'] as String,
-                    amount: transaction['amount'] as String,
+          child: transactions.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text(
+                      p.error ?? 'No recent transactions',
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratMedium,
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
+                )
+              : Column(
+                  children: List.generate(transactions.length, (index) {
+                    final t = transactions[index];
 
-                  if (index != transactions.length - 1) _transactionDivider(),
-                ],
-              );
-            }),
-          ),
+                    return Column(
+                      children: [
+                        _transactionRow(
+                          icon: _transactionIcon(t.type),
+                          iconColor: _transactionColor(t.type),
+                          type: t.type,
+                          code: t.invoiceNo.isNotEmpty ? t.invoiceNo : '-',
+                          date: _fmtDate(t.date),
+                          amount: _fmtAmt(t.amount),
+                        ),
+                        if (index != transactions.length - 1)
+                          _transactionDivider(),
+                      ],
+                    );
+                  }),
+                ),
         ),
       ],
     );
@@ -889,21 +948,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
 class SalesChartPainter extends CustomPainter {
   final Color salesColor;
   final Color memoColor;
+  final List<DashboardSaleMemo> points;
 
-  SalesChartPainter({required this.salesColor, required this.memoColor});
+  SalesChartPainter({
+    required this.salesColor,
+    required this.memoColor,
+    required this.points,
+  });
 
-  final List<double> sales = [1.2, 1.7, 2.0, 2.3, 2.1, 2.3, 2.6];
-  final List<double> memo = [0.6, 0.9, 1.2, 1.1, 1.0, 1.3, 1.6];
+  String _formatAxis(double v) {
+    if (v <= 0) return '0';
+    if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
+    if (v >= 1000) return '${(v / 1000).toStringAsFixed(0)}k';
+    return v.toStringAsFixed(0);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 30.0;
-    const right = 10.0;
+    if (points.isEmpty) return;
+
+    const left = 38.0;
+    const right = 12.0;
     const top = 8.0;
     const bottom = 23.0;
 
     final chartWidth = size.width - left - right;
     final chartHeight = size.height - top - bottom;
+
+    final sales = points.map((e) => e.saleAmount).toList();
+    final memo = points.map((e) => e.memoAmount).toList();
+
+    double maxVal = 0;
+    for (final v in sales) {
+      if (v > maxVal) maxVal = v;
+    }
+    for (final v in memo) {
+      if (v > maxVal) maxVal = v;
+    }
+    if (maxVal <= 0) maxVal = 1;
 
     final gridPaint = Paint()
       ..color = const Color(0xFFE9EDF3)
@@ -921,6 +1003,7 @@ class SalesChartPainter extends CustomPainter {
 
     for (int i = 0; i <= 3; i++) {
       final y = top + chartHeight * i / 3;
+      final labelVal = maxVal * (3 - i) / 3;
 
       canvas.drawLine(
         Offset(left, y),
@@ -930,7 +1013,7 @@ class SalesChartPainter extends CustomPainter {
 
       _drawText(
         canvas,
-        ['3k', '2k', '1k', '0'][i],
+        _formatAxis(labelVal),
         Offset(0, y - 5),
         labelStyle,
       );
@@ -948,13 +1031,16 @@ class SalesChartPainter extends CustomPainter {
       axisPaint,
     );
 
-    final dates = ['24', '25', '26', '27', '28', '29', '30'];
-
-    for (int i = 0; i < dates.length; i++) {
-      final x = left + chartWidth * i / (dates.length - 1);
+    final count = points.length;
+    for (int i = 0; i < count; i++) {
+      final x = count == 1
+          ? left + chartWidth / 2
+          : left + chartWidth * i / (count - 1);
+      final d = points[i].date;
+      final label = d != null ? '${d.day}/${d.month}' : '${i + 1}';
 
       final textPainter = TextPainter(
-        text: TextSpan(text: dates[i], style: labelStyle),
+        text: TextSpan(text: label, style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
 
@@ -964,8 +1050,26 @@ class SalesChartPainter extends CustomPainter {
       );
     }
 
-    _drawLine(canvas, sales, salesColor, left, top, chartWidth, chartHeight);
-    _drawLine(canvas, memo, memoColor, left, top, chartWidth, chartHeight);
+    _drawLine(
+      canvas,
+      sales,
+      salesColor,
+      left,
+      top,
+      chartWidth,
+      chartHeight,
+      maxVal,
+    );
+    _drawLine(
+      canvas,
+      memo,
+      memoColor,
+      left,
+      top,
+      chartWidth,
+      chartHeight,
+      maxVal,
+    );
   }
 
   void _drawLine(
@@ -976,16 +1080,18 @@ class SalesChartPainter extends CustomPainter {
     double top,
     double width,
     double height,
+    double maxVal,
   ) {
     final path = Path();
-    final points = <Offset>[];
+    final dotPoints = <Offset>[];
+    final count = values.length;
 
-    for (int i = 0; i < values.length; i++) {
-      final x = left + width * i / (values.length - 1);
-      final y = top + height - (values[i] / 3) * height;
+    for (int i = 0; i < count; i++) {
+      final x = count == 1 ? left + width / 2 : left + width * i / (count - 1);
+      final y = top + height - (values[i] / maxVal) * height;
 
       final point = Offset(x, y);
-      points.add(point);
+      dotPoints.add(point);
 
       if (i == 0) {
         path.moveTo(x, y);
@@ -1001,7 +1107,9 @@ class SalesChartPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    canvas.drawPath(path, linePaint);
+    if (count > 1) {
+      canvas.drawPath(path, linePaint);
+    }
 
     final dotPaint = Paint()
       ..color = color
@@ -1011,7 +1119,7 @@ class SalesChartPainter extends CustomPainter {
       ..color = Colors.white
       ..style = PaintingStyle.fill;
 
-    for (final point in points) {
+    for (final point in dotPoints) {
       canvas.drawCircle(point, 4, dotPaint);
       canvas.drawCircle(point, 2.2, innerPaint);
     }
@@ -1029,6 +1137,7 @@ class SalesChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant SalesChartPainter oldDelegate) {
     return oldDelegate.salesColor != salesColor ||
-        oldDelegate.memoColor != memoColor;
+        oldDelegate.memoColor != memoColor ||
+        oldDelegate.points != points;
   }
 }

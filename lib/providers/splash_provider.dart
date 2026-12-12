@@ -4,6 +4,7 @@ import '../routes/app_routes.dart';
 import '../services/client_code_storage.dart';
 import '../services/get_stroage_data.dart';
 import '../services/navigation_service.dart';
+import 'permission_provider.dart';
 
 class SplashProvider extends ChangeNotifier {
   SplashProvider(
@@ -17,7 +18,7 @@ class SplashProvider extends ChangeNotifier {
   final ClientCodeStorage clientCodeStorage;
 
   Future<void> _startFlow() async {
-    await Future.delayed(const Duration(seconds: 4));
+    await Future.delayed(const Duration(seconds: 5));
 
     try {
       final token = GetStorageData.readString(GetStorageData.token);
@@ -28,8 +29,16 @@ class SplashProvider extends ChangeNotifier {
           token.isNotEmpty &&
           loginData != null &&
           loginData.isNotEmpty) {
+        // Saved form permissions ke hisaab se: Dashboard → admin, DeliveryDashboard → main.
+        final landingRoute = PermissionProvider.resolveLandingRoute();
+        if (landingRoute == null) {
+          // Koi permission nahi → session clear karke login par bhejo.
+          await GetStorageData.clearLoginSession();
+          _navigationService.offAllNamed(AppRoutes.login);
+          return;
+        }
         _navigationService.offAllNamed(
-          GetStorageData.isAdminLogin() ? AppRoutes.adminDashboard : AppRoutes.adminDashboard,
+          landingRoute,
           // GetStorageData.isAdminLogin() ? AppRoutes.adminDashboard : AppRoutes.main,
         );
         return;

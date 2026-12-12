@@ -13,6 +13,7 @@ import '../models/memo.dart';
 import '../providers/admin_transaction_provider.dart';
 import '../providers/bottom_navigation_provider.dart';
 import '../providers/company_code_provider.dart';
+import '../providers/dashboard_stock_provider.dart';
 import '../providers/invoice_office_delivery_print_provider.dart';
 import '../providers/invoice_office_delivery_provider.dart';
 import '../providers/invoice_print_provider.dart';
@@ -205,6 +206,8 @@ class AppPages {
       providers: [
         ChangeNotifierProvider(create: (_) => AdminNavigationProvider()),
         ChangeNotifierProvider(create: (_) => AdminTransactionProvider()),
+        ChangeNotifierProvider(create: (_) => DashboardStockProvider()),
+
       ],
       child: const AdminNavigationScreen(),
     ),

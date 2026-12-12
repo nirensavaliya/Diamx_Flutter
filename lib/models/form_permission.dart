@@ -3,6 +3,8 @@ class FormCodes {
   static const String saleDelivery = 'SaleDelivery';
   static const String memoOfficeDelivery = 'MemoOfficeDelivery';
   static const String saleOfficeDelivery = 'SaleOfficeDelivery';
+  static const String dashboard = 'Dashboard';
+  static const String deliveryDashboard = 'DeliveryDashboard';
 }
 
 class FormPermissionListResponse {

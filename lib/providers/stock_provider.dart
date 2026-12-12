@@ -1,11 +1,72 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../constant/api_constants.dart';
+import '../models/login.dart';
 import '../models/stock_model.dart';
+import '../models/stock_search_details_model.dart';
+import '../models/stock_search_model.dart';
+import '../services/api_service.dart';
+import '../services/client_code_storage.dart';
+import '../services/get_stroage_data.dart';
+import '../utills/stock_search_defaults.dart';
 
 
 /// Holds ALL state, lists, filter data and logic of the Stock Search screen.
 /// The screen only renders; every change goes through this controller.
 class StockProvider extends ChangeNotifier {
+  StockProvider({
+    this.clientCodeStorage = const ClientCodeStorage(),
+    ApiService? apiService,
+  }) : apiService = apiService ?? ApiService.shared();
+
+  final ClientCodeStorage clientCodeStorage;
+  final ApiService apiService;
+
+
+
+  // Live count (Search button badge): no loader, debounced, stale responses ignored
+  static const Duration _countDebounceDuration = Duration(milliseconds: 0);
+  Timer? _countDebounce;
+  int _countRequestId = 0;
+  bool _disposed = false;
+  final ValueNotifier<int> liveStockCount = ValueNotifier<int>(0);
+  int tab = 0; // 0 = Diamond, 1 = Jewellery
+
+  void setTab(int index) {
+    if (tab == index) return;
+    tab = index;
+    notifyListeners();
+  }
+
+  // API search state
+  static const int pageSize = 50;
+  List<StockSearchRow> _searchRows = [];
+  StockSearchSummary? _searchSummary;
+  bool _isSearching = false;
+  bool _isMoreLoading = false;
+  String? _searchError;
+  int _page = 1;
+
+  List<StockSearchRow> get searchRows => List.unmodifiable(_searchRows);
+  StockSearchSummary? get searchSummary => _searchSummary;
+  bool get isSearching => _isSearching;
+  bool get isMoreLoading => _isMoreLoading;
+  String? get searchError => _searchError;
+  bool get hasMoreStocks =>
+      _searchRows.length < (_searchSummary?.totalRows ?? 0);
+
+//Stock-details
+  StockDetail? _stoneDetail;
+  bool _isDetailLoading = false;
+  String? _detailError;
+
+  StockDetail? get stoneDetail => _stoneDetail;
+  bool get isDetailLoading => _isDetailLoading;
+  String? get detailError => _detailError;
+
   // -------------------------------------------------------------------------
   // Static lists / options
   // -------------------------------------------------------------------------
@@ -485,11 +546,11 @@ class StockProvider extends ChangeNotifier {
   }
 
   /// Call from TextField.onChanged (live filtering)
-  void onFieldChanged() => notifyListeners();
+  void onFieldChanged() => _onFilterChanged();
 
   void clearSearchText() {
     searchCtrl.clear();
-    notifyListeners();
+    _onFilterChanged();
   }
 
   // -------------------------------------------------------------------------
@@ -498,19 +559,19 @@ class StockProvider extends ChangeNotifier {
 
   void toggleShape(String shape) {
     if (!selectedShapes.remove(shape)) selectedShapes.add(shape);
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void setColorType({required bool white}) {
     if (isWhiteColor == white) return;
     isWhiteColor = white;
     selectedColors.clear();
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void toggleColor(String color) {
     if (!selectedColors.remove(color)) selectedColors.add(color);
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void toggleChip(String key, String value) {
@@ -527,7 +588,7 @@ class StockProvider extends ChangeNotifier {
       _applyQuickPreset(value, selected: !wasSelected);
     }
 
-    notifyListeners();
+    _onFilterChanged();
   }
 
   /// 3EX  -> Cut / Polish / Symmetry = ID, EX
@@ -566,31 +627,31 @@ class StockProvider extends ChangeNotifier {
 
   void setLocation(String? value) {
     selectedLocation = value;
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void setCaratRanges(Set<String> ranges) {
     selectedCaratRanges
       ..clear()
       ..addAll(ranges);
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void removeCaratRange(String key) {
     selectedCaratRanges.remove(key);
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void clearCarat() {
     selectedCaratRanges.clear();
     caratFrom.clear();
     caratTo.clear();
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void resetFilters() {
     _clearAll();
-    notifyListeners();
+    _onFilterChanged();
   }
 
   void _clearAll() {
@@ -654,15 +715,312 @@ class StockProvider extends ChangeNotifier {
       rangeCtrls[k]![1].text = v[1];
     });
 
-    notifyListeners();
+    _onFilterChanged();
   }
 
+  LoginUser? _readSavedLoginUser() {
+    final raw = GetStorageData.readString(GetStorageData.loginData);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return LoginResult.fromJson(Map<String, dynamic>.from(decoded)).login;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _csv(Iterable<String> v) => v.map((e) => e.toUpperCase()).join(',');
+
+  void _range(Map<String, dynamic> f, String key, String fromKey, String toKey) {
+    final c = rangeCtrls[key]!;
+    final lo = c[0].text.trim();
+    final hi = c[1].text.trim();
+    f[fromKey] = lo.isEmpty ? '0' : lo;
+    f[toKey] = hi.isEmpty ? '0' : hi;
+  }
+
+  Map<String, dynamic> _buildFilters() {
+    final f = stockSearchDefaultFilters();
+
+    f['txtStoneCerti'] = searchCtrl.text.trim();
+    f['Dp_Shape'] = _csv(selectedShapes);
+    f['Dp_Color'] = _csv(selectedColors);
+
+    f['Dp_Clarity'] = _csv(multi['Clarity']!);
+    f['Dp_Cut'] = _csv(multi['Cut']!);
+    f['Dp_Polish'] = _csv(multi['Polish']!);
+    f['Dp_Symm'] = _csv(multi['Symmetry']!);
+    f['Dp_FluroIntent'] = _csv(multi['Fluorescence']!);
+    f['Dp_Lab'] = _csv(multi['Laboratory']!);
+    f['CVD_HPHT'] = _csv(multi['GrowthType']!);
+    f['Dp_HA'] = _csv(multi['Heart & Arrow']!);
+    f['Dp_Luster'] = _csv(multi['Luster']!);
+    f['Shade_ID'] = _csv(multi['Shade']!);
+    f['Dp_Milkey'] = _csv(multi['Milky']!);
+    f['StockStatus'] = _csv(multi['Availability']!);
+    f['IsNOBGM'] = multi['Quick']!.contains('NO BGM');
+
+    if (selectedLocation != null) f['Dp_Location'] = selectedLocation;
+
+    // Carat: dialog ranges + manual From/To
+    final carat = <String>[
+      for (final k in sortedSelectedCarat)
+        k.endsWith('+') ? '${k.replaceAll('+', '')}-999' : k,
+    ];
+    final cf = caratFrom.text.trim();
+    final ct = caratTo.text.trim();
+    if (cf.isNotEmpty || ct.isNotEmpty) {
+      carat.add('${cf.isEmpty ? '0' : cf}-${ct.isEmpty ? '999' : ct}');
+    }
+    f['Size_ddlCarat'] = carat.join(',');
+
+    _range(f, 'Price', 'txtPriceDollerFrom', 'txtPriceDollerTo');
+    _range(f, 'Depth %', 'Para_txtTotalDepthPerF', 'Para_txtTotalDepthPerT');
+    _range(f, 'Table %', 'Para_txtTablePerF', 'Para_txtTablePerT');
+    _range(f, 'Ratio', 'txtRatioFrom', 'txtRatioTo');
+    _range(f, 'Length', 'Para_txtDiameterMaxF', 'Para_txtDiameterMaxT');
+    _range(f, 'Width', 'Para_txtDiameterMinF', 'Para_txtDiameterMinT');
+    _range(f, 'Crown Height %', 'Size_txtCrownHeightF', 'Size_txtCrownHeightT');
+    _range(f, 'Pavilion Angle %', 'Para_txtPavAngleF', 'Para_txtPavAngleT');
+    _range(f, 'Depth', 'Para_txtTotalDepthF', 'Para_txtTotalDepthT');
+    _range(f, 'Girdle', 'Size_txtGriddleF', 'Size_txtGriddleT');
+
+    return f;
+  }
+
+  /// Search button: page 1 se fresh search. Success par true.
+  Future<bool> searchStocks() async {
+    if (_isSearching) return false;
+    return _fetchStocks(reset: true);
+  }
+
+  /// Result screen me neeche scroll karne par
+  Future<void> loadMoreStocks() async {
+    if (_isSearching || _isMoreLoading || !hasMoreStocks) return;
+    await _fetchStocks(reset: false);
+  }
+
+  Future<bool> _fetchStocks({required bool reset}) async {
+    if (reset) {
+      _isSearching = true;
+      _searchError = null;
+    } else {
+      _isMoreLoading = true;
+    }
+    notifyListeners();
+
+    final page = reset ? 1 : _page + 1;
+    final start = (page - 1) * pageSize;
+
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) {
+        if (reset) _searchError = 'Login session not found. Please login again.';
+        return false;
+      }
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) {
+        if (reset) _searchError = 'Product id not found.';
+        return false;
+      }
+
+      final filters = _buildFilters();
+      final activeFilters = Map<String, dynamic>.fromEntries(
+        filters.entries.where((e) {
+          final v = e.value;
+          if (v == null) return false;
+          if (v is String) return v.trim().isNotEmpty;
+          if (v is bool) return v;
+          if (v is num) return v != 0;
+          return true;
+        }),
+      );
+      debugPrint(
+        '=== STOCK SEARCH ACTIVE FILTERS (${activeFilters.length}) ===\n'
+        '${const JsonEncoder.withIndent('  ').convert(activeFilters)}\n'
+        '=============================================',
+      );
+
+      final requestData = {
+        'login': loginUser.toJson(),
+        'filters': filters,
+        'StartIndex': start,
+        'EndIndex': start + pageSize,
+        'PageNo': page,
+        'PageSize': pageSize,
+        'ExportType': '',
+        'TemplateID': 1,
+        'TemplateName': '',
+        'Product_ID': productId,
+      };
+
+
+
+      final response = await apiService.postRequest(
+        ApiConstants.stockSearchGetData,
+        data: requestData,
+      );
+
+      final raw = response.data;
+      if (raw is! Map) {
+        if (reset) _searchError = 'Invalid response from server';
+        return false;
+      }
+
+      final parsed =
+      StockSearchResponse.fromJson(Map<String, dynamic>.from(raw));
+
+      if (!parsed.isValidSuccess) {
+        if (reset) {
+          _searchError = parsed.isSessionExpire
+              ? 'Session expired. Please login again.'
+              : parsed.error.isNotEmpty
+              ? parsed.error
+              : (parsed.message.isNotEmpty
+              ? parsed.message
+              : 'Unable to load stock');
+        }
+        return false;
+      }
+
+      if (reset) {
+        _searchRows = parsed.rows;
+        _searchSummary = parsed.summary;
+      } else {
+        _searchRows = [..._searchRows, ...parsed.rows];
+      }
+      _page = page;
+      return true;
+    } catch (e) {
+      debugPrint('Stock search ERROR: $e');
+      if (reset) _searchError = 'Unable to load stock. Please try again.';
+      return false;
+    } finally {
+      _isSearching = false;
+      _isMoreLoading = false;
+      notifyListeners();
+    }
+  }
+
+
   // -------------------------------------------------------------------------
-  // Lifecycle
+  // Live count (Search button badge)
   // -------------------------------------------------------------------------
+
+  /// Filter change par provider notify + debounced count fetch.
+  void _onFilterChanged() {
+    notifyListeners();
+    _scheduleStockCount();
+  }
+
+  void _scheduleStockCount() {
+    _countDebounce?.cancel();
+    _countDebounce = Timer(_countDebounceDuration, _fetchStockCount);
+  }
+
+  /// Silent call: loader nahi, provider notify nahi (sirf badge ValueNotifier).
+  Future<void> _fetchStockCount() async {
+    final requestId = ++_countRequestId;
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) return;
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) return;
+
+      final response = await apiService.postRequest(
+        ApiConstants.stockCount,
+        data: {
+          'login': loginUser.toJson(),
+          'filters': _buildFilters(),
+          'Product_ID': productId,
+        },
+      );
+
+      // Provider dispose ho gaya ya naya request aa chuka hai → purana result ignore
+      if (_disposed || requestId != _countRequestId) return;
+
+      final raw = response.data;
+      if (raw is! Map) return;
+      final result = raw['Result'];
+      if (result is! List || result.isEmpty || result.first is! Map) return;
+
+      final total = _asCount((result.first as Map)['TotalRecords']);
+      if (liveStockCount.value != total) liveStockCount.value = total;
+    } catch (e) {
+      debugPrint('Stock count ERROR: $e');
+    }
+  }
+
+  int _asCount(dynamic v) =>
+      v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+
+  Future<void> loadStoneDetail(int stockId) async {
+    _isDetailLoading = true;
+    _detailError = null;
+    _stoneDetail = null;
+    notifyListeners();
+
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) {
+        _detailError = 'Login session not found. Please login again.';
+        return;
+      }
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) {
+        _detailError = 'Product id not found.';
+        return;
+      }
+
+      final response = await apiService.postRequest(
+        ApiConstants.getSearchStockDetails,
+        data: {
+          'login': loginUser.toJson(),
+          'Stock_ID': stockId,
+          'Product_ID': productId,
+        },
+      );
+
+      final raw = response.data;
+      debugPrint('Stone detail RAW: $raw');
+
+      if (raw is! Map) {
+        _detailError = 'Invalid response from server';
+        return;
+      }
+
+      final parsed =
+      StockDetailResponse.fromJson(Map<String, dynamic>.from(raw));
+
+      if (!parsed.isValidSuccess) {
+        _detailError = parsed.isSessionExpire
+            ? 'Session expired. Please login again.'
+            : parsed.error.isNotEmpty
+            ? parsed.error
+            : (parsed.message.isNotEmpty
+            ? parsed.message
+            : 'Unable to load stone details');
+      } else {
+        _stoneDetail = parsed.detail;
+      }
+    } catch (e) {
+      debugPrint('Stone detail ERROR: $e');
+      _detailError = 'Unable to load stone details. Please try again.';
+    } finally {
+      _isDetailLoading = false;
+      notifyListeners();
+    }
+  }
 
   @override
   void dispose() {
+    _disposed = true;
+    _countDebounce?.cancel();
+    liveStockCount.dispose();
     searchCtrl.dispose();
     caratFrom.dispose();
     caratTo.dispose();

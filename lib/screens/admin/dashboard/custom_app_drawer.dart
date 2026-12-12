@@ -94,6 +94,27 @@ class CustomAppDrawer extends StatelessWidget {
                     title: 'Invoice Office Delivery',
                     icon: Icons.apartment_outlined,
                   ),
+
+                  _menuItem(
+                    context,
+                    index: 4,
+                    title: 'Jewellery',
+                    icon: Icons.diamond_outlined,
+                  ),
+
+                  _menuItem(
+                    context,
+                    index: 5,
+                    title: 'Mix Memo',
+                    icon: Icons.layers_outlined,
+                  ),
+
+                  _menuItem(
+                    context,
+                    index: 6,
+                    title: 'Rough Memo',
+                    icon: Icons.grain,
+                  ),
                 ],
               ),
             ),

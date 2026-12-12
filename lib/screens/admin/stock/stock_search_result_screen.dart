@@ -3,51 +3,158 @@ import 'package:diamax_flutter/screens/admin/stock/stone_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../models/stock_model.dart';
+import '../../../models/stock_search_model.dart';
 import '../../../providers/stock_provider.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
+import '../../../widgets/app_loader.dart';
 import 'export_to_excel_screen.dart';
 
-class StockSearchResultScreen extends StatelessWidget {
+class StockSearchResultScreen extends StatefulWidget {
   const StockSearchResultScreen({super.key});
 
   @override
+  State<StockSearchResultScreen> createState() =>
+      _StockSearchResultScreenState();
+}
+
+class _StockSearchResultScreenState extends State<StockSearchResultScreen> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    // Neeche 300px bachne par agla page
+    if (_scroll.position.extentAfter < 1200) {
+      context.read<StockProvider>().loadMoreStocks();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final stones = context.watch<StockProvider>().filteredStones;
+    final provider = context.watch<StockProvider>();
+    final stones = provider.searchRows;
+    final summary = provider.searchSummary;
+    final totalRows = summary?.totalRows ?? stones.length;
+    final isSearching = context.select<StockProvider, bool>((p) => p.isSearching);
+
+    // 0 = header + summary, phir rows (ya empty state), phir bottom loader
+    final bodyCount = stones.isEmpty ? 1 : stones.length;
+    final itemCount = 1 + bodyCount + (provider.isMoreLoading ? 1 : 0);
 
     return CommonScaffold(
       title: "Search Result",
       showBack: true,
-      body: Container(
-        color: AppColors.background,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
-          children: [
-            _buildResultsHeader(context, stones.length),
-            const SizedBox(height: 9),
-            if (stones.isEmpty)
-              _buildEmptyState()
-            else
-              ...stones.map(
-                    (stone) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _StockCard(
-                    item: stone,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StoneDetailScreen(item: stone),
+      body: Stack(
+        children: [
+          Container(
+            color: AppColors.background,
+            child: ListView.builder(
+              controller: _scroll,
+              cacheExtent: 800,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
+              itemCount: itemCount,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Column(
+                      children: [
+                        _buildResultsHeader(context, totalRows),
+                        if (summary != null) ...[
+                          const SizedBox(height: 9),
+                          _buildSummaryCard(summary),
+                        ],
+                      ],
+                    ),
+                  );
+                }
+
+                if (stones.isEmpty) {
+                  if (isSearching) return const SizedBox.shrink();
+                  if (provider.searchError != null) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 40,
+                      ),
+                      child: Center(
+                        child: Text(
+                          provider.searchError!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: FontFamily.montserratMedium,
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return _buildEmptyState();
+                }
+
+                final i = index - 1;
+                if (i >= stones.length) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
                       ),
                     ),
+                  );
+                }
+
+                final stone = stones[i];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: RepaintBoundary(
+                    child: _StockCard(
+                      item: stone,
+                      // TODO: Stone detail API milne par yahan StoneDetailScreen kholna
+                      onTap: (){
+                        final p = context.read<StockProvider>();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChangeNotifierProvider.value(
+                              value: p,
+                              child: StoneDetailScreen(item: stone),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ),
-          ],
-        ),
+                );
+              },
+            ),
+          ),
+          if (isSearching) const FullScreenLoader(message: 'Searching stock...'),
+
+        ]
+
       ),
     );
   }
+
+  // ---------- Header ----------
 
   Widget _buildResultsHeader(BuildContext context, int count) {
     return Row(
@@ -101,6 +208,106 @@ class StockSearchResultScreen extends StatelessWidget {
     );
   }
 
+  // ---------- Summary ----------
+
+  // 1234567.8 -> 1,234,567.80
+  String _fmt(double v, {int decimals = 2}) {
+    final fixed = v.toStringAsFixed(decimals);
+    final parts = fixed.split('.');
+    final neg = parts[0].startsWith('-');
+    final digits = neg ? parts[0].substring(1) : parts[0];
+    final withCommas = digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+$)'),
+          (_) => ',',
+    );
+    final decimalPart = parts.length > 1 ? '.${parts[1]}' : '';
+    return '${neg ? '-' : ''}$withCommas$decimalPart';
+  }
+
+  Widget _buildSummaryCard(StockSearchSummary s) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _summaryCell('STONES', _fmt(s.totalRows.toDouble(), decimals: 0)),
+              _summaryCell('CARAT', _fmt(s.weight, decimals: 3)),
+              _summaryCell('LIVE RAP', '\$${_fmt(s.liveRap)}'),
+            ],
+          ),
+          _summaryDivider(),
+          Row(
+            children: [
+              _summaryCell(
+                'SALE AMT',
+                '\$${_fmt(s.saleAmt)}',
+                valueColor: AppColors.primary,
+              ),
+              _summaryCell('SALE RATE', '\$${_fmt(s.saleRate)}'),
+              _summaryCell('SALE DISC', '${_fmt(s.saleDisc)}%'),
+            ],
+          ),
+          _summaryDivider(),
+          Row(
+            children: [
+              _summaryCell('COST AMT', '\$${_fmt(s.costAmt)}'),
+              _summaryCell('COST RATE', '\$${_fmt(s.costRate)}'),
+              _summaryCell('COST DISC', '${_fmt(s.costDisc)}%'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryCell(String label, String value, {Color? valueColor}) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF9299A8),
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? const Color(0xFF14233E),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryDivider() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Container(height: 0.7, color: const Color(0xFFE8EBF2)),
+  );
+
+  // ---------- Empty ----------
+
   Widget _buildEmptyState() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 35),
@@ -133,8 +340,10 @@ class StockSearchResultScreen extends StatelessWidget {
   }
 }
 
+// ======================= Stock Card =======================
+
 class _StockCard extends StatelessWidget {
-  final StockItem item;
+  final StockSearchRow item;
   final VoidCallback? onTap;
 
   const _StockCard({
@@ -148,7 +357,7 @@ class _StockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = _getStatusStyle(item.status);
+    final status = _getStatusStyle(item.stockStatus);
 
     return Material(
       color: Colors.transparent,
@@ -169,6 +378,7 @@ class _StockCard extends StatelessWidget {
             ],
           ),
           child: ClipRRect(
+            clipBehavior: Clip.hardEdge,
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               children: [
@@ -188,7 +398,7 @@ class _StockCard extends StatelessWidget {
                                     flex: 3,
                                     child: _stoneInfoCell(
                                       'STONE ID',
-                                      item.id,
+                                      item.stoneNo,
                                       valueColor: _blue,
                                     ),
                                   ),
@@ -198,12 +408,19 @@ class _StockCard extends StatelessWidget {
                                   ),
                                   Expanded(
                                     flex: 2,
-                                    child: _stoneInfoCell('CARAT', item.carat),
+                                    child: _stoneInfoCell(
+                                      'CARAT',
+                                      item.weight.toStringAsFixed(3),
+                                    ),
                                   ),
                                   const SizedBox(width: 3),
-                                  _StatusBadge(
-                                    label: status.label,
-                                    color: status.color,
+                                  // "PENDING GRADING" jaise lambe status ke liye
+                                  Flexible(
+                                    flex: 3,
+                                    child: _StatusBadge(
+                                      label: status.label,
+                                      color: status.color,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -233,14 +450,14 @@ class _StockCard extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: _stoneInfoCell(
-                                      'RAP RATE',
-                                      item.rapRate,
+                                      'RATE',
+                                      '\$${item.webRate.toStringAsFixed(2)}/ct',
                                     ),
                                   ),
                                   Expanded(
                                     child: _stoneInfoCell(
                                       'AMOUNT',
-                                      item.amount,
+                                      '\$${item.webAmt.toStringAsFixed(2)}',
                                       valueColor: _blue,
                                       valueSize: 12,
                                     ),
@@ -297,7 +514,7 @@ class _StockCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 8,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
             color: Color(0xFF9299A8),
             letterSpacing: 0.2,
           ),
@@ -309,7 +526,7 @@ class _StockCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: valueSize,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w700,
             color: valueColor ?? _navy,
           ),
         ),
@@ -317,19 +534,34 @@ class _StockCard extends StatelessWidget {
     );
   }
 
-
-
   Widget _stoneDivider() => Container(height: 0.7, color: _border);
 
-  static _StatusStyle _getStatusStyle(StockStatus status) {
-    switch (status) {
-      case StockStatus.available:
-        return const _StatusStyle('Available', Color(0xFF269B5B));
-      case StockStatus.memo:
-        return const _StatusStyle('Memo', Color(0xFFEF9B32));
-      case StockStatus.hold:
-        return const _StatusStyle('Hold', Color(0xFF9652D4));
+  /// API ki StockStatus string ko label + color me badalta hai.
+  /// "PENDING GRADING" -> "Pending Grading"
+  static _StatusStyle _getStatusStyle(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return const _StatusStyle('-', Color(0xFF858EA2));
+
+    final label = text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+
+    final up = text.toUpperCase();
+    Color color;
+    if (up.contains('AVAILABLE')) {
+      color = const Color(0xFF269B5B);
+    } else if (up.contains('MEMO')) {
+      color = const Color(0xFFEF9B32);
+    } else if (up.contains('HOLD')) {
+      color = const Color(0xFF9652D4);
+    } else if (up.contains('SOLD')) {
+      color = const Color(0xFFD64545);
+    } else {
+      color = const Color(0xFF1F6FEB); // Pending Grading, etc.
     }
+    return _StatusStyle(label, color);
   }
 }
 
@@ -350,14 +582,18 @@ class _StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_circle, size: 10, color: color),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: color,
+          Icon(Icons.circle, size: 7, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
             ),
           ),
         ],

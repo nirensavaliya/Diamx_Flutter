@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../constant/api_constants.dart';
 import '../models/form_permission.dart';
 import '../models/login.dart';
+import '../routes/app_routes.dart';
 import '../services/api_service.dart';
 import '../services/client_code_storage.dart';
 import '../services/get_stroage_data.dart';
@@ -48,6 +49,7 @@ class PermissionProvider extends ChangeNotifier {
       canPrint(FormCodes.memoOfficeDelivery);
   bool get canPrintSaleOfficeDelivery =>
       canPrint(FormCodes.saleOfficeDelivery);
+
 
   /// After a successful API load, missing form = no access.
   /// Before first successful load, keep cards visible (fail-open).
@@ -155,23 +157,44 @@ class PermissionProvider extends ChangeNotifier {
     await GetStorageData.removeData(GetStorageData.formPermissions);
   }
 
-  void _restoreFromStorage() {
+  /// Storage me saved form permissions (login ke waqt save hote hain).
+  static List<FormPermission> readSavedPermissions() {
     final raw = GetStorageData.readString(GetStorageData.formPermissions);
-    if (raw == null || raw.isEmpty) return;
+    if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      final permissions = decoded
+      if (decoded is! List) return const [];
+      return decoded
           .whereType<Map>()
           .map((e) => FormPermission.fromJson(Map<String, dynamic>.from(e)))
           .toList();
-      _applyPermissions(permissions);
-      if (permissions.isNotEmpty) {
-        _hasLoadedFromApi = true;
-      }
     } catch (_) {
       // Ignore corrupt cache.
+      return const [];
     }
+  }
+
+  /// Login / splash ke baad kaunsi screen khulegi, saved permissions se decide hota hai.
+  /// - `Dashboard` Can_View == true        → admin dashboard
+  /// - `DeliveryDashboard` Can_View == true → main screen
+  /// - dono false / missing                → null (no access)
+  static String? resolveLandingRoute() {
+    final byCode = {
+      for (final permission in readSavedPermissions())
+        if (permission.formCode.isNotEmpty) permission.formCode: permission,
+    };
+    bool canViewForm(String formCode) => byCode[formCode]?.canView ?? false;
+
+    if (canViewForm(FormCodes.dashboard)) return AppRoutes.adminDashboard;
+    if (canViewForm(FormCodes.deliveryDashboard)) return AppRoutes.main;
+    return null;
+  }
+
+  void _restoreFromStorage() {
+    final permissions = readSavedPermissions();
+    if (permissions.isEmpty) return;
+    _applyPermissions(permissions);
+    _hasLoadedFromApi = true;
   }
 
   void _applyPermissions(List<FormPermission> permissions) {

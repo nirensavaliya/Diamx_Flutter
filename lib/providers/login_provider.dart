@@ -48,6 +48,14 @@ class LoginProvider extends ChangeNotifier {
   Branch? get selectedBranch => _selectedBranch;
   LoginResult? get loginResult => _loginResult;
 
+  bool _canOpenAdminDashboard = false;
+  bool _canOpenDeliveryDashboard = false;
+
+  String? _permissionError;
+
+  bool get canOpenAdminDashboard => _canOpenAdminDashboard;
+  bool get canOpenDeliveryDashboard => _canOpenDeliveryDashboard;
+  String? get permissionError => _permissionError;
   /// Clears the saved company (client) code so the user can enter another one.
   Future<void> changeCompanyCode() async {
     await clientCodeStorage.clearClientCode();

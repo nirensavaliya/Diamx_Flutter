@@ -1,7 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../models/stock_model.dart';
+import '../../../models/stock_search_details_model.dart';
+import '../../../models/stock_search_model.dart';
+import '../../../providers/stock_provider.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/app_images.dart';
@@ -24,7 +28,7 @@ class StockTransaction {
 // Stone Detail Screen
 
 class StoneDetailScreen extends StatelessWidget {
-  final StockItem item;
+  final StockSearchRow item;
 
   final List<StockTransaction> transactions;
 
@@ -80,10 +84,30 @@ class StoneDetailScreen extends StatelessWidget {
     // Add Excel export functionality.
   }
 
+  String _dash(String? v) => (v == null || v.trim().isEmpty) ? '-' : v.trim();
+
+  /// Pehli non-empty value (detail pehle, phir list ki)
+  String _pick(String? a, String? b) {
+    if (a != null && a.trim().isNotEmpty) return a.trim();
+    if (b != null && b.trim().isNotEmpty) return b.trim();
+    return '-';
+  }
+
+  /// "0.00" / 0 / null -> '-', warna 2 decimal
+  String _num2(dynamic v) {
+    final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+    if (n == null || n == 0) return '-';
+    return n.toStringAsFixed(2);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final status = _statusStyle(item.status);
-
+    final provider = context.watch<StockProvider>();
+    // Sirf isi stone ka detail use karo (purana detail na dikhe)
+    final d = provider.stoneDetail?.stockId == item.stockId
+        ? provider.stoneDetail
+        : null;
+    final status = _statusStyle(item.stockStatus);
     return CommonScaffold(
       title: 'Stone Detail',
       showBack: true,
@@ -109,34 +133,16 @@ class StoneDetailScreen extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   // Stone Details
-                  _buildDetailsCard(status),
+                  _buildDetailsCard(status,d),
 
                   const SizedBox(height: 13),
-                  ..._buildExtraDetails(status),
+                  ..._buildExtraDetails(status, d),
                   const SizedBox(height: 13),
 
                   // Certificate and Media
                   _buildMediaSection(),
 
                   const SizedBox(height: 15),
-
-                  // Transaction Header
-                  // _buildTransactionsHeader(),
-                  //
-                  // const SizedBox(height: 9),
-                  //
-                  // // Transactions
-                  // if (transactions.isEmpty)
-                  //   _buildEmptyTransactions()
-                  // else
-                  //   ...transactions.map(
-                  //         (transaction) => Padding(
-                  //       padding: const EdgeInsets.only(bottom: 8),
-                  //       child: _TransactionTile(
-                  //         transaction: transaction,
-                  //       ),
-                  //     ),
-                  //   ),
                 ],
               ),
             ),
@@ -149,55 +155,55 @@ class StoneDetailScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildExtraDetails(_StatusStyle status) {
-    String num2(double? v, double dummy) => (v ?? dummy).toStringAsFixed(2);
-
+  List<Widget> _buildExtraDetails(_StatusStyle status, StockDetail? d) {
     return [
       _DetailSection(
         title: 'Additional Details',
         rows: {
           'Availability': status.label,
-          'Location': item.location ?? 'India',
-          'Growth Type': item.growthType ?? 'CVD',
-          'Laboratory': item.lab ?? 'GIA',
-          'Heart & Arrow': item.heartArrow ?? 'YES',
-          'Price': '\$${num2(item.price, 4800)}',
+          'Location': _dash(item.location),
+          'Growth Type': _dash(d?.cvdHpht),
+          'Laboratory': _pick(d?.lab, item.lab),
+          'Heart & Arrow': '-', // API me nahi aata
+          'Price': '\$${(d?.webRate ?? item.webRate).toStringAsFixed(2)}',
         },
       ),
       const SizedBox(height: 13),
       _DetailSection(
         title: 'Grading Details',
         rows: {
-          'Certificate No.': item.certificate ?? '2141234567',
-          'Polish': item.polish ?? 'EX',
-          'Symmetry': item.symmetry ?? 'EX',
-          'Fluorescence': item.fluorescence ?? 'NONE',
-          'Luster': item.luster ?? 'EX',
-          'Shade': item.shade ?? 'NONE',
-          'Milky': item.milky ?? 'NONE',
-          'Culet': item.culet ?? 'SMALL',
+          'Certificate No.': _pick(d?.labReportNo, item.labReportNo),
+          'Polish': _pick(d?.polish, item.polish),
+          'Symmetry': _pick(d?.symm, item.symm),
+          'Fluorescence': _pick(d?.flrIntens, item.flrIntens),
+          'Luster': '-', // API me nahi aata
+          'Shade': _dash(d?.shade),
+          'Milky': '-', // API me nahi aata
+          'Culet': _dash(d?.culetSize),
         },
       ),
       const SizedBox(height: 13),
       _DetailSection(
         title: 'Measurement Details',
         rows: {
-          'Measurement': '${num2(item.length, 6.40)} - '
-              '${num2(item.width, 6.38)} * ${num2(item.depth, 3.92)}',
-          'Ratio': num2(item.ratio, 1.01),
-          'Depth %': num2(item.depthPct, 61.50),
-          'Table %': num2(item.tablePct, 58),
-          'Crown Height %': num2(item.crownHeight, 14.50),
-          'Pavilion Angle': '${num2(item.pavilionAngle, 40.80)}°',
-          'Girdle': num2(item.girdle, 3.00),
+          'Measurement': _pick(d?.measurement, item.measurement),
+          'Ratio': _num2(item.ratio),
+          'Depth %': _num2(d?.totalDepth),
+          'Table %': _num2(d?.tableDiameterPer),
+          'Crown Height %': _num2(d?.crownHeight),
+          'Pavilion Angle':
+          _num2(d?.pavilionAngle) == '-' ? '-' : '${_num2(d?.pavilionAngle)}°',
+          'Girdle': _pick(d?.girdleName, d?.girdlePer),
         },
       ),
     ];
   }
 
 
+  Widget _buildDetailsCard(_StatusStyle status, StockDetail? d) {
+    final rate = d?.webRate ?? item.webRate;
+    final amount = d?.webAmt ?? item.webAmt;
 
-  Widget _buildDetailsCard(_StatusStyle status) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -236,7 +242,7 @@ class StoneDetailScreen extends StatelessWidget {
                           flex: 3,
                           child: _stoneInfoCell(
                             'STONE ID',
-                            item.id,
+                            item.stoneNo,
                             valueColor: _blue,
                           ),
                         ),
@@ -251,7 +257,7 @@ class StoneDetailScreen extends StatelessWidget {
                           flex: 2,
                           child: _stoneInfoCell(
                             'CARAT',
-                            item.carat,
+                            item.weight.toStringAsFixed(3),
                           ),
                         ),
                         const SizedBox(width: 3),
@@ -307,14 +313,14 @@ class StoneDetailScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: _stoneInfoCell(
-                            'RAP RATE',
-                            item.rapRate,
+                            'RATE',
+                            '\$${rate.toStringAsFixed(2)}/ct',
                           ),
                         ),
                         Expanded(
                           child: _stoneInfoCell(
                             'AMOUNT',
-                            item.amount,
+                            '\$${amount.toStringAsFixed(2)}',
                             valueColor: _blue,
                             valueSize: 12,
                           ),
@@ -341,7 +347,6 @@ class StoneDetailScreen extends StatelessWidget {
       ),
     );
   }
-
 // -------------------------------------------------------------------------
 // Stone Info Cell
 // -------------------------------------------------------------------------
@@ -564,26 +569,27 @@ class StoneDetailScreen extends StatelessWidget {
   }
 
 
-  _StatusStyle _statusStyle(StockStatus status) {
-    switch (status) {
-      case StockStatus.available:
-        return const _StatusStyle(
-          'Available',
-          Color(0xFF269B5B),
-        );
+  _StatusStyle _statusStyle(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return const _StatusStyle('-', Color(0xFF858EA2));
 
-      case StockStatus.memo:
-        return const _StatusStyle(
-          'Memo',
-          Color(0xFFE58A32),
-        );
+    final label = text
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
 
-      case StockStatus.hold:
-        return const _StatusStyle(
-          'Hold',
-          Color(0xFF3975CB),
-        );
+    final up = text.toUpperCase();
+    if (up.contains('AVAILABLE')) {
+      return _StatusStyle(label, const Color(0xFF269B5B));
+    } else if (up.contains('MEMO')) {
+      return _StatusStyle(label, const Color(0xFFE58A32));
+    } else if (up.contains('HOLD')) {
+      return _StatusStyle(label, const Color(0xFF3975CB));
+    } else if (up.contains('SOLD')) {
+      return _StatusStyle(label, const Color(0xFFD64545));
     }
+    return _StatusStyle(label, const Color(0xFF3269C8));
   }
 }
 
