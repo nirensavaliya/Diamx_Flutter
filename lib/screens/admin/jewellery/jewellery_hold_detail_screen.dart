@@ -22,6 +22,9 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
   AdminJewelleryHoldSummary get hold => widget.hold;
 
   Color get _color => AppColors.accentDark;
+  Color get _textPrimary => AppColors.textPrimary;
+  Color get _textSecondary => AppColors.textSecondary;
+  Color get _borderColor => AppColors.secondary.withValues(alpha: 0.85);
 
   String _dash(String v) => v.trim().isEmpty ? '-' : v.trim();
   String _money(double v) => '\$${v.toStringAsFixed(2)}';
@@ -66,42 +69,8 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                _buildDetailItemsSection(provider),
+                _buildJewelleryAndWeightSection(provider),
                 const SizedBox(height: 14),
-                _section(
-                  icon: Icons.scale_outlined,
-                  title: 'Weight Summary',
-                  children: [
-                    _row('Total Pcs', '${hold.totalPcs}'),
-                    _row(
-                      'Metal Weight',
-                      '${hold.metalWeight.toStringAsFixed(3)} g',
-                    ),
-                    _row(
-                      'Other Metal Weight',
-                      '${hold.otherMetalWeight.toStringAsFixed(3)} g',
-                    ),
-                    _row(
-                      'Stone Weight',
-                      '${hold.stoneWeight.toStringAsFixed(3)} ct',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _section(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Amount Summary',
-                  children: [
-                    _row('Metal Amount', _money(hold.totalMetalAmt)),
-                    _row('Other Metal Amt', _money(hold.totalOtherMetalAmt)),
-                    Divider(height: 18, color: AppColors.secondary),
-                    _row(
-                      'Total Amount',
-                      _money(hold.totalAmt),
-                      highlight: true,
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -112,101 +81,245 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
     );
   }
 
-  Widget _buildDetailItemsSection(JewelleryTransactionProvider provider) {
+  Widget _buildJewelleryAndWeightSection(
+    JewelleryTransactionProvider provider,
+  ) {
     if (provider.isHoldDetailLoading) {
       return const SizedBox.shrink();
     }
 
     if (provider.holdDetailError != null) {
-      return _section(
-        icon: Icons.hourglass_bottom_rounded,
-        title: 'Jewellery Details',
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              provider.holdDetailError!,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratMedium,
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDecoration(),
+        child: Text(
+          provider.holdDetailError!,
+          style: TextStyle(
+            fontFamily: FontFamily.montserratMedium,
+            fontSize: 12,
+            color: _textSecondary,
           ),
-        ],
+        ),
       );
     }
 
     final items = provider.holdDetailList;
-    if (items.isEmpty) {
-      return _section(
-        icon: Icons.hourglass_bottom_rounded,
-        title: 'Jewellery Details',
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'No hold details found',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratMedium,
-                fontSize: 12,
-                color: AppColors.textSecondary,
+          _weightSummaryStrip(),
+          const SizedBox(height: 12),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'No hold details found',
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratMedium,
+                  fontSize: 12,
+                  color: _textSecondary,
+                ),
               ),
+            )
+          else
+            ...List.generate(items.length, (index) {
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == items.length - 1 ? 0 : 10,
+                ),
+                child: _buildJewelleryItemCard(items[index]),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _weightSummaryStrip() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        children: [
+          _weightValue('${hold.totalPcs}'),
+          _weightValue('${hold.metalWeight.toStringAsFixed(2)} g'),
+          _weightValue('${hold.otherMetalWeight.toStringAsFixed(2)} g'),
+          _weightValue(
+            '${hold.stoneWeight.toStringAsFixed(2)} ct',
+            isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _weightValue(String value, {bool isLast = false}) {
+    return Expanded(
+      child: Padding(
+        padding: EdgeInsets.only(right: isLast ? 0 : 6),
+        child: Text(
+          value,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: FontFamily.montserratBold,
+            fontSize: 11,
+            color: _textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Screenshot-style compact 3-column jewellery + weight card.
+  Widget _buildJewelleryItemCard(AdminJewelleryHoldDetailItem item) {
+    final typeSubType = [
+      if (item.type.trim().isNotEmpty) item.type.trim(),
+      if (item.subType.trim().isNotEmpty) item.subType.trim(),
+    ].join(' / ');
+    final title = item.jewelleryName.trim().isNotEmpty
+        ? item.jewelleryName.trim()
+        : (item.shape.trim().isNotEmpty
+            ? item.shape.trim()
+            : (typeSubType.isNotEmpty ? typeSubType : 'Jewellery'));
+    final grades = [
+      if (item.color.trim().isNotEmpty) item.color.trim(),
+      if (item.clarity.trim().isNotEmpty) item.clarity.trim(),
+    ].join('  ');
+    final cert = item.labReportNo.trim().isNotEmpty
+        ? item.labReportNo.trim()
+        : (item.lab.trim().isNotEmpty ? item.lab.trim() : '-');
+    final metalLine = [
+      if (item.metal.trim().isNotEmpty) item.metal.trim(),
+      if (item.jewellerySize.trim().isNotEmpty) item.jewellerySize.trim(),
+    ].join(' • ');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Left
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    fontSize: 13,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _dash(item.jewelleryNo),
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 11,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${item.metalWeight.toStringAsFixed(2)} g',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 11,
+                    color: _textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Middle
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${item.stoneWeight.toStringAsFixed(3)} Cts',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    fontSize: 13,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _dash(metalLine.isNotEmpty ? metalLine : grades),
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 11,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _money(item.totalAmt),
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    fontSize: 12,
+                    color: _textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Right
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  grades.isNotEmpty ? grades : '${item.stonePcs} Pcs',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    fontSize: 13,
+                    color: _textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  cert,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 10,
+                    color: _textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _money(item.holdAmt),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    fontSize: 12,
+                    color: _textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
-      );
-    }
-
-    return Column(
-      children: List.generate(items.length, (index) {
-        final item = items[index];
-        final typeSubType = [
-          if (item.type.trim().isNotEmpty) item.type.trim(),
-          if (item.subType.trim().isNotEmpty) item.subType.trim(),
-        ].join(' / ');
-        final labCert = [
-          if (item.lab.trim().isNotEmpty) item.lab.trim(),
-          if (item.labReportNo.trim().isNotEmpty) item.labReportNo.trim(),
-        ].join(' • ');
-        final diamondInfo = [
-          if (item.shape.trim().isNotEmpty) item.shape.trim(),
-          if (item.color.trim().isNotEmpty) item.color.trim(),
-          if (item.clarity.trim().isNotEmpty) item.clarity.trim(),
-        ].join(' / ');
-
-        return Padding(
-          padding: EdgeInsets.only(bottom: index == items.length - 1 ? 0 : 12),
-          child: _section(
-            icon: Icons.auto_awesome_outlined,
-            title: items.length > 1
-                ? 'Jewellery Item #${index + 1}'
-                : 'Jewellery Details',
-            children: [
-              _row('Jewellery No.', _dash(item.jewelleryNo)),
-              _row('Jewellery Name', _dash(item.jewelleryName)),
-              _row('Type / Sub Type', _dash(typeSubType)),
-              if (labCert.isNotEmpty) _row('Certificate', labCert),
-              _row('Location', _dash(item.location)),
-              _row('Metal', _dash(item.metal)),
-              if (item.otherMetal.trim().isNotEmpty)
-                _row('Other Metal', _dash(item.otherMetal)),
-              _row('Size', _dash(item.jewellerySize)),
-              _row(
-                'Metal Weight',
-                '${item.metalWeight.toStringAsFixed(3)} g',
-              ),
-              _row(
-                'Stone Pcs / Weight',
-                '${item.stonePcs} / ${item.stoneWeight.toStringAsFixed(3)} ct',
-              ),
-              if (diamondInfo.isNotEmpty) _row('Diamond', diamondInfo),
-              _row('Hold Amt', _money(item.holdAmt)),
-              _row('Final Cost', _money(item.finalCost), highlight: true),
-            ],
-          ),
-        );
-      }),
+      ),
     );
   }
 
@@ -241,7 +354,7 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
                       style: TextStyle(
                         fontFamily: FontFamily.montserratBold,
                         fontSize: 15,
-                        color: AppColors.textPrimary,
+                        color: _textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -250,7 +363,7 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
                       style: TextStyle(
                         fontFamily: FontFamily.montserratRegular,
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: _textSecondary,
                       ),
                     ),
                   ],
@@ -276,8 +389,10 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
           ),
           const SizedBox(height: 14),
           Divider(height: 1, color: AppColors.secondary),
-          const SizedBox(height: 10),
-          _row('Total Amount', _money(hold.totalAmt), highlight: true),
+          const SizedBox(height: 8),
+          _row('Metal Amount', _money(hold.totalMetalAmt)),
+          _row('Other Metal Amt', _money(hold.totalOtherMetalAmt)),
+          _row('Amount', _money(hold.totalAmt), highlight: true),
         ],
       ),
     );
@@ -287,7 +402,14 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
     return BoxDecoration(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.secondary.withValues(alpha: 0.85)),
+      border: Border.all(color: _borderColor),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.primaryDark.withValues(alpha: 0.045),
+          blurRadius: 5,
+          offset: const Offset(0, 3),
+        ),
+      ],
     );
   }
 
@@ -311,7 +433,7 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
                 style: TextStyle(
                   fontFamily: FontFamily.montserratBold,
                   fontSize: 14,
-                  color: AppColors.textPrimary,
+                  color: _textPrimary,
                 ),
               ),
             ],
@@ -338,9 +460,7 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
                   ? FontFamily.montserratBold
                   : FontFamily.montserratMedium,
               fontSize: highlight ? 14 : 12,
-              color: highlight
-                  ? AppColors.textPrimary
-                  : AppColors.textSecondary,
+              color: highlight ? _textPrimary : _textSecondary,
             ),
           ),
           const SizedBox(width: 12),
@@ -351,7 +471,7 @@ class _JewelleryHoldDetailScreenState extends State<JewelleryHoldDetailScreen> {
               style: TextStyle(
                 fontFamily: FontFamily.montserratBold,
                 fontSize: highlight ? 16 : 12,
-                color: highlight ? _color : AppColors.textPrimary,
+                color: highlight ? _color : _textPrimary,
               ),
             ),
           ),

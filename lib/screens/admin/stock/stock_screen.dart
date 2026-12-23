@@ -1337,7 +1337,6 @@ class _StockBody extends StatelessWidget {
   });
 
 
-
   void _onSearch(BuildContext context) {
     FocusScope.of(context).unfocus();
     final p = context.read<StockProvider>();
@@ -1368,9 +1367,6 @@ class _StockBody extends StatelessWidget {
     Icons.diamond_outlined,
     Icons.auto_awesome_rounded,
   ];
-  // -------------------------------------------------------------------------
-  // Build
-  // -------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -1635,10 +1631,6 @@ class _StockBody extends StatelessWidget {
       ),
     );
   }
-
-  // -------------------------------------------------------------------------
-  // Filter Section
-  // -------------------------------------------------------------------------
 
   Widget _buildFilterSection(BuildContext context) {
     return _watch(
@@ -2243,11 +2235,11 @@ class _StockBody extends StatelessWidget {
   // Color ------------------------------------------------------------------
 
   Widget _buildColorSection() {
-    Widget radio(String label, bool white) {
-      final selected = c.isWhiteColor == white;
+    Widget radio(String label, StockColorType type) {
+      final selected = c.colorType == type;
 
       return InkWell(
-        onTap: () => c.setColorType(white: white),
+        onTap: () => c.setColorType(type),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
@@ -2275,7 +2267,7 @@ class _StockBody extends StatelessWidget {
     }
 
     return _watch(
-          (p) => '${p.isWhiteColor}|${p.selectedColors.join(',')}',
+          (p) => '${p.colorType}|${p.selectedColors.join(',')}',
           () => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2286,21 +2278,29 @@ class _StockBody extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 10),
                 child: Row(
                   children: [
-                    radio('White', true),
-                    const SizedBox(width: 16),
-                    radio('Fancy', false),
+                    radio('All', StockColorType.all),
+                    const SizedBox(width: 12),
+                    radio('White', StockColorType.white),
+                    const SizedBox(width: 12),
+                    radio('Fancy', StockColorType.fancy),
                   ],
                 ),
               ),
             ],
           ),
-          _chipGrid(
-            c.isWhiteColor
-                ? StockProvider.whiteColors
-                : StockProvider.fancyColors,
-            c.selectedColors,
-            c.toggleColor,
-          ),
+          if (c.colorType != StockColorType.fancy)
+            _chipGrid(
+              StockProvider.whiteColors,
+              c.selectedColors,
+              c.toggleColor,
+            ),
+          if (c.colorType == StockColorType.all) const SizedBox(height: 8),
+          if (c.colorType != StockColorType.white)
+            _chipGrid(
+              StockProvider.fancyColors,
+              c.selectedColors,
+              c.toggleColor,
+            ),
         ],
       ),
     );

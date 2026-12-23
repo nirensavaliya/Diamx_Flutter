@@ -55,6 +55,8 @@ class InvoiceOfficeDeliveryPrintProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _signatureMessage;
   bool _shouldOpenSettings = false;
+  String receivePartyName = '';
+  String receivePartyMobileNo = '';
 
   Set<String> get selectedItemIds => Set.unmodifiable(_selectedItemIds);
   Uint8List? get signature => _signature;
@@ -278,13 +280,19 @@ class InvoiceOfficeDeliveryPrintProvider extends ChangeNotifier {
     return uploadSignature(
       signatureBytes: pickResult.bytes!,
       fileName: pickResult.fileName ?? 'signature.png',
+      receivePartyName: receivePartyName,
+      receivePartyMobileNo: receivePartyMobileNo,
     );
   }
 
   Future<bool> uploadSignature({
     required Uint8List signatureBytes,
+    required String receivePartyName,
+    required String receivePartyMobileNo,
     String fileName = 'signature.png',
   }) async {
+    this.receivePartyName = receivePartyName.trim();
+    this.receivePartyMobileNo = receivePartyMobileNo.trim();
     _isUploadingSignature = true;
     _signatureMessage = null;
     _shouldOpenSettings = false;
@@ -318,6 +326,8 @@ class InvoiceOfficeDeliveryPrintProvider extends ChangeNotifier {
         transactionType: formName,
         printId: _printId,
         fileName: fileName,
+        receivePartyName: this.receivePartyName.trim(),
+        receivePartyMobileNo: this.receivePartyMobileNo.trim(),
       );
 
       final isSuccess = _isSuccess(response);

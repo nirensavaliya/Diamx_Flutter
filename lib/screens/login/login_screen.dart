@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/branch_session_provider.dart';
+import '../../providers/general_setting_provider.dart';
 import '../../providers/login_provider.dart';
 import '../../providers/permission_provider.dart';
 import '../../routes/app_routes.dart';
@@ -256,6 +258,12 @@ class _LoginCard extends StatelessWidget {
       await GetStorageData.adminLogout();
     }
 
+    if (!context.mounted) return;
+
+    // Refresh app-wide permissions from storage (saved during login).
+    context.read<PermissionProvider>().reloadFromStorage();
+    context.read<BranchSessionProvider>().reloadFromStorage();
+    await context.read<GeneralSettingProvider>().load();
     if (!context.mounted) return;
 
     // Form permissions ke hisaab se landing: Dashboard → admin, DeliveryDashboard → main.

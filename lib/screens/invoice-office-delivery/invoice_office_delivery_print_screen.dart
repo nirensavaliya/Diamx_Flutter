@@ -13,6 +13,7 @@ import '../../utills/app_font.dart';
 import '../../utills/app_images.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/receive_party_fields.dart';
 import '../pdf/pdf_preview_screen.dart';
 
 class InvoiceOfficeDeliveryPrintScreen extends StatelessWidget {
@@ -274,6 +275,28 @@ class InvoiceOfficeDeliveryPrintScreen extends StatelessWidget {
     BuildContext context,
     InvoiceOfficeDeliveryPrintProvider provider,
   ) async {
+    final receiveError = receivePartyValidationError(
+      receivePartyName: provider.receivePartyName,
+      receivePartyMobileNo: provider.receivePartyMobileNo,
+    );
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
+        isSuccess: false,
+      );
+      return;
+    }
+    if (!provider.hasSignature) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: 'Please add signature before printing.',
+        isSuccess: false,
+      );
+      return;
+    }
     final renderBox = context.findRenderObject() as RenderBox?;
     final origin = renderBox == null
         ? null
@@ -662,10 +685,47 @@ class _PrintTemplateDropdown extends StatelessWidget {
   }
 }
 
-class _SignatureSection extends StatelessWidget {
+class _SignatureSection extends StatefulWidget {
   const _SignatureSection({required this.provider});
 
   final InvoiceOfficeDeliveryPrintProvider provider;
+
+  @override
+  State<_SignatureSection> createState() => _SignatureSectionState();
+}
+
+class _SignatureSectionState extends State<_SignatureSection> {
+  late final TextEditingController _receivePartyNameController;
+  late final TextEditingController _receivePartyMobileController;
+
+  InvoiceOfficeDeliveryPrintProvider get provider => widget.provider;
+
+  @override
+  void initState() {
+    super.initState();
+    _receivePartyNameController =
+        TextEditingController(text: provider.receivePartyName);
+    _receivePartyMobileController =
+        TextEditingController(text: provider.receivePartyMobileNo);
+    _receivePartyNameController.addListener(_syncReceiveParty);
+    _receivePartyMobileController.addListener(_syncReceiveParty);
+  }
+
+  @override
+  void dispose() {
+    _receivePartyNameController
+      ..removeListener(_syncReceiveParty)
+      ..dispose();
+    _receivePartyMobileController
+      ..removeListener(_syncReceiveParty)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _syncReceiveParty() {
+    provider.receivePartyName = _receivePartyNameController.text.trim();
+    provider.receivePartyMobileNo = _receivePartyMobileController.text.trim();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -790,12 +850,33 @@ class _SignatureSection extends StatelessWidget {
               ],
             ],
           ),
+          const SizedBox(height: 14),
+          ReceivePartyFields(
+            nameController: _receivePartyNameController,
+            mobileController: _receivePartyMobileController,
+            enabled: !provider.isBusy,
+          ),
         ],
       ),
     );
   }
 
   Future<void> _openSignaturePad(BuildContext context) async {
+    _syncReceiveParty();
+    final receiveError = receivePartyValidationError(
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
+    );
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
+        isSuccess: false,
+      );
+      return;
+    }
+
     final signature = await showDialog<Uint8List>(
       context: context,
       barrierDismissible: false,
@@ -807,6 +888,8 @@ class _SignatureSection extends StatelessWidget {
     final success = await provider.uploadSignature(
       signatureBytes: signature,
       fileName: 'signature.png',
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
     );
     if (!context.mounted) return;
 

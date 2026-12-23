@@ -1,5 +1,6 @@
 
 import 'package:animated_notch_bottom_bar/animated_notch_bottom_bar/animated_notch_bottom_bar.dart';
+import 'package:diamax_flutter/utills/app_permissions.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,46 +31,110 @@ class AdminNavigationScreen extends StatefulWidget {
 }
 
 class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
-  late final List<Widget> screens;
+  late final Widget _dashboardScreen;
+  late final Widget _transactionsScreen;
+  late final Widget _stockScreen;
+  late final Widget _reportsScreen;
 
   @override
   void initState() {
     super.initState();
 
-    screens = [
-      DashboardScreen(
-        onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-        onViewAllTransactions: () {
-          context.read<AdminNavigationProvider>().goToTransactions();
-        },
-      ),
-      TransactionsScreen(
-        onBackTap: () {
-          context.read<AdminNavigationProvider>().goToDashboard();
-        },
-        onMenuTap:  () =>  _scaffoldKey.currentState?.openDrawer(),
-      ),
-      StockScreen(
-        onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-      ),
-      ReportsScreen(
-        onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-      ),
-    ];
+    _dashboardScreen = DashboardScreen(
+      onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+      onViewAllTransactions: () {
+        context.read<AdminNavigationProvider>().goToTransactions();
+      },
+    );
+    _transactionsScreen = TransactionsScreen(
+      onBackTap: () {
+        context.read<AdminNavigationProvider>().goToDashboard();
+      },
+      onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+    );
+    _stockScreen = StockScreen(
+      onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+    );
+    _reportsScreen = ReportsScreen(
+      onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+    );
   }
 
-  final GlobalKey<ScaffoldState> _scaffoldKey =
-  GlobalKey<ScaffoldState>();
+  List<Widget> get _screens => [
+        _dashboardScreen,
+        if (AppPermissions.hasAnyTransactionModule) _transactionsScreen,
+        _stockScreen,
+        _reportsScreen,
+      ];
+
+  List<BottomBarItem> get _bottomBarItems => [
+        BottomBarItem(
+          inActiveItem: const Icon(
+            Icons.dashboard_outlined,
+            color: Colors.white70,
+          ),
+          activeItem: const Icon(
+            Icons.dashboard_rounded,
+            color: AppColors.primaryDark,
+          ),
+          itemLabel: 'Dashboard',
+        ),
+        if (AppPermissions.hasAnyTransactionModule)
+          BottomBarItem(
+            inActiveItem: const Icon(
+              Icons.receipt_long_outlined,
+              color: Colors.white70,
+            ),
+            activeItem: const Icon(
+              Icons.receipt_long_rounded,
+              color: AppColors.primaryDark,
+            ),
+            itemLabel: 'Transactions',
+          ),
+        BottomBarItem(
+          inActiveItem: const Icon(
+            Icons.inventory_2_outlined,
+            color: Colors.white70,
+          ),
+          activeItem: const Icon(
+            Icons.inventory_2_rounded,
+            color: AppColors.primaryDark,
+          ),
+          itemLabel: 'Stock',
+        ),
+        BottomBarItem(
+          inActiveItem: const Icon(
+            Icons.bar_chart_outlined,
+            color: Colors.white70,
+          ),
+          activeItem: const Icon(
+            Icons.bar_chart_rounded,
+            color: AppColors.primaryDark,
+          ),
+          itemLabel: 'Reports',
+        ),
+      ];
+
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   final NotchBottomBarController _notchController =
-  NotchBottomBarController(index: 0);
+      NotchBottomBarController(index: 0);
 
   @override
   Widget build(BuildContext context) {
     return Consumer<AdminNavigationProvider>(
       builder: (context, provider, child) {
-        if (_notchController.index != provider.currentIndex) {
-          _notchController.jumpTo(provider.currentIndex);
+        provider.ensureValidIndex(notify: false);
+        final screens = _screens;
+        final barItems = _bottomBarItems;
+        final safeIndex = provider.currentIndex.clamp(0, screens.length - 1);
+
+        if (_notchController.index != safeIndex) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_notchController.index != safeIndex) {
+              _notchController.jumpTo(safeIndex);
+            }
+          });
         }
 
         return Scaffold(
@@ -81,6 +146,16 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
             onLogoutTap: () => showLogoutDialog(context),
             onItemSelected: (index) {
               _scaffoldKey.currentState?.closeDrawer();
+
+              // Bottom bar: Dashboard, Transactions (optional)
+              if (index == 8) {
+                provider.goToDashboard();
+                return;
+              }
+              if (index == 7) {
+                provider.goToTransactions();
+                return;
+              }
 
               // Drawer 0-3 delivery screens hain: bottom tab nahi, seedha screen open
               const deliveryRoutes = <int, String>{
@@ -131,11 +206,10 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
                 );
                 return;
               }
-              provider.changeTab(index);
             },
           ),
 
-          body: IndexedStack(index: provider.currentIndex, children: screens),
+          body: IndexedStack(index: safeIndex, children: screens),
 
           bottomNavigationBar: SizedBox(
             height: 100,
@@ -172,52 +246,7 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
               circleMargin: 8,
               topMargin: 10,
 
-              bottomBarItems:  [
-                BottomBarItem(
-                  inActiveItem: Icon(
-                    Icons.dashboard_outlined,
-                    color: Colors.white70,
-                  ),
-                  activeItem: Icon(
-                    Icons.dashboard_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  itemLabel: 'Dashboard',
-                ),
-                BottomBarItem(
-                  inActiveItem: Icon(
-                    Icons.receipt_long_outlined,
-                    color: Colors.white70,
-                  ),
-                  activeItem: Icon(
-                    Icons.receipt_long_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  itemLabel: 'Transactions',
-                ),
-                BottomBarItem(
-                  inActiveItem: Icon(
-                    Icons.inventory_2_outlined,
-                    color: Colors.white70,
-                  ),
-                  activeItem: Icon(
-                    Icons.inventory_2_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  itemLabel: 'Stock',
-                ),
-                BottomBarItem(
-                  inActiveItem: Icon(
-                    Icons.bar_chart_outlined,
-                    color: Colors.white70,
-                  ),
-                  activeItem: Icon(
-                    Icons.bar_chart_rounded,
-                    color: AppColors.primaryDark,
-                  ),
-                  itemLabel: 'Reports',
-                ),
-              ],
+              bottomBarItems: barItems,
 
               onTap: (index) {
                 provider.changeTab(index);

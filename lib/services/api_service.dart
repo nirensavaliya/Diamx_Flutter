@@ -228,6 +228,9 @@ class ApiService {
     int printId = 1,
     int digitalSignatureId = 0,
     String fileName = 'signature.png',
+    required String receivePartyName,
+    required String receivePartyMobileNo,
+
   }) async {
     final safeFileName =
         fileName.trim().isEmpty ? 'signature.png' : fileName.trim();
@@ -246,6 +249,8 @@ class ApiService {
         'Transaction_Type': transactionType,
         'Transaction_No': transactionNo,
         'Print_ID': printId,
+        'Receive_Party_Name': receivePartyName,
+        'Receive_Party_MobileNo': receivePartyMobileNo
       },
       'Product_ID': productId,
     };
@@ -272,6 +277,8 @@ class ApiService {
         ),
         'data': dataJson,
       });
+
+      print('formData------${formData}');
 
       final response = await postMultipartRequest(
         ApiConstants.savePrintUrlPath,

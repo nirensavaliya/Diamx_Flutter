@@ -16,6 +16,9 @@ import '../utills/stock_search_defaults.dart';
 
 /// Holds ALL state, lists, filter data and logic of the Stock Search screen.
 /// The screen only renders; every change goes through this controller.
+
+enum StockColorType { all, white, fancy }
+
 class StockProvider extends ChangeNotifier {
   StockProvider({
     this.clientCodeStorage = const ClientCodeStorage(),
@@ -186,7 +189,8 @@ class StockProvider extends ChangeNotifier {
 
   final Set<String> selectedShapes = {};
 
-  bool isWhiteColor = true;
+  // bool isWhiteColor = true;
+  StockColorType colorType = StockColorType.white;
   final Set<String> selectedColors = {};
 
   final Map<String, Set<String>> multi = {
@@ -562,10 +566,17 @@ class StockProvider extends ChangeNotifier {
     _onFilterChanged();
   }
 
-  void setColorType({required bool white}) {
-    if (isWhiteColor == white) return;
-    isWhiteColor = white;
-    selectedColors.clear();
+  void setColorType(StockColorType type) {
+    if (colorType == type) return;
+    colorType = type;
+
+    // All me selection rehne do, White/Fancy me sirf usi type ke colors rakho
+    if (type == StockColorType.white) {
+      selectedColors.retainAll(whiteColors);
+    } else if (type == StockColorType.fancy) {
+      selectedColors.retainAll(fancyColors);
+    }
+
     _onFilterChanged();
   }
 
@@ -658,7 +669,7 @@ class StockProvider extends ChangeNotifier {
     searchCtrl.clear();
     selectedShapes.clear();
     selectedColors.clear();
-    isWhiteColor = true;
+    colorType = StockColorType.white;
     selectedLocation = null;
     selectedCaratRanges.clear();
     caratFrom.clear();
@@ -678,7 +689,7 @@ class StockProvider extends ChangeNotifier {
     savedFilters = {
       'search': searchCtrl.text,
       'shapes': {...selectedShapes},
-      'white': isWhiteColor,
+      'colorType': colorType,
       'colors': {...selectedColors},
       'location': selectedLocation,
       'multi': {for (final e in multi.entries) e.key: {...e.value}},
@@ -701,7 +712,7 @@ class StockProvider extends ChangeNotifier {
 
     searchCtrl.text = f['search'] as String;
     selectedShapes.addAll(f['shapes'] as Set<String>);
-    isWhiteColor = f['white'] as bool;
+    colorType = f['colorType'] as StockColorType;
     selectedColors.addAll(f['colors'] as Set<String>);
     selectedLocation = f['location'] as String?;
     (f['multi'] as Map<String, Set<String>>).forEach((k, v) {

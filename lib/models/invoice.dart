@@ -16,6 +16,7 @@ class InvoiceItem {
     this.polish = '',
     this.symm = '',
     this.discount = 0,
+    this.totalMetalWeight = 0,
   });
 
   final String id;
@@ -32,6 +33,8 @@ class InvoiceItem {
   final String polish;
   final String symm;
   final double discount;
+  final double totalMetalWeight;
+
 
   factory InvoiceItem.fromApiJson(Map<String, dynamic> json) {
     final id = _firstNonEmpty([
@@ -51,6 +54,9 @@ class InvoiceItem {
       json['StockNumber'],
       json['RFId'],
       json['RFID'],
+    ]);
+    final totalMetalWeight = _firstDouble([
+      json['Total_Metal_Weight'],
     ]);
     final memoAmt = _asDouble(json['Memo_Amt']);
     final finalAmt = _asDouble(json['Final_Amt']);
@@ -123,6 +129,7 @@ class InvoiceItem {
         json['Symm'],
       ]),
       discount: discount,
+      totalMetalWeight: totalMetalWeight,
     );
   }
 }
@@ -281,6 +288,9 @@ class Invoice {
     this.deliveredDate = '',
     this.mailTelephoneNo = '',
     this.shipTelephoneNo = '',
+    this.receivePartyName = '',
+    this.receivePartyMobileNo = '',
+    this.totalMetalWeight = 0,
   });
 
   final String id;
@@ -317,6 +327,9 @@ class Invoice {
   final String deliveredDate;
   final String mailTelephoneNo;
   final String shipTelephoneNo;
+  final String receivePartyName;
+  final String receivePartyMobileNo;
+  final double totalMetalWeight;
 
   int get diamondCount =>
       itemCount > 0 ? itemCount : (items.isNotEmpty ? items.length : totalPcs.toInt());
@@ -381,6 +394,9 @@ class Invoice {
       deliveredDate: deliveredDate,
       mailTelephoneNo: mailTelephoneNo,
       shipTelephoneNo: shipTelephoneNo,
+      receivePartyName: receivePartyName,
+      receivePartyMobileNo: receivePartyMobileNo,
+      totalMetalWeight: totalMetalWeight,
     );
   }
 
@@ -410,13 +426,18 @@ class Invoice {
       json['Sales_Invoice_Date'],
       json['Voucher_Date'],
     ]);
-    final statusRaw = _firstNonEmpty([
+    var statusRaw = _firstNonEmpty([
       json['Delivered_Status'],
       json['Order_Status'],
       json['Invoice_Status'],
       json['Payment_Status'],
       json['Status'],
     ]);
+    if (statusRaw.isEmpty) {
+      if (json.containsKey('Is_Delivered')) {
+        statusRaw = _asBool(json['Is_Delivered']) ? 'DELIVERED' : 'PENDING';
+      }
+    }
     final entryBy = _firstNonEmpty([json['Entry_By'], json['EntryBy']]);
     final deliverBy = _firstNonEmpty([json['Deliver_By'], json['DeliverBy']]);
     final billingCompanyName = json['BillingCompanyName']?.toString() ?? '';
@@ -424,8 +445,16 @@ class Invoice {
     final billingAddress = json['BillingAddress']?.toString() ?? '';
     final shippingCompanyName = json['ShippingCompanyName']?.toString() ?? '';
     final shippingAddress = json['ShippingAddress']?.toString() ?? '';
-    final cityName = json['City_Name']?.toString() ?? '';
-    final stateName = json['State_Name']?.toString() ?? '';
+    final cityName = _firstNonEmpty([
+      json['City_Name'],
+      json['BillingCity'],
+      json['ShippingCity'],
+    ]);
+    final stateName = _firstNonEmpty([
+      json['State_Name'],
+      json['BillingState'],
+      json['ShippingState'],
+    ]);
     final deliverAssignBy = json['Deliver_Assign_By']?.toString() ?? '';
     final deliverDate = json['Deliver_Date']?.toString() ?? '';
     final deliveredDate = json['Delivered_Date']?.toString() ?? '';
@@ -433,41 +462,71 @@ class Invoice {
       _sanitizeInvoicePhone(json['Mail_Telephone_No']?.toString() ?? ''),
     );
     final shipTelephoneNo = _displayInvoicePhone(
-      _sanitizeInvoicePhone(json['ShipTelephoneNo']?.toString() ?? ''),
+      _sanitizeInvoicePhone(
+        _firstNonEmpty([
+          json['ShipTelephoneNo'],
+          json['ShippingTelephone_No'],
+        ]),
+      ),
     );
     final totalCarat = _firstDouble([
+      json['Total_Stone_Weight'],
+      json['Diamond_Cts'],
+      json['Inv_Diamond_Cts'],
+      json['InvoiceCts'],
       json['Total_Carat'],
+      json['Pending_Cts'],
       json['PendingCts'],
       json['TotalCts'],
       json['Total_Cts'],
+      json['Cts'],
     ]);
     final totalPcs = _firstDouble([
+      json['Total_Qty'],
+      json['InvoicePcs'],
+      json['Inv_Diamond_Pcs'],
       json['Total_PacketPcs'],
       json['Total_Stone'],
       json['PendingStone'],
+      json['Pending_Pcs'],
       json['TotalPcs'],
       json['Total_Pcs'],
+      json['Pcs'],
     ]);
     final itemCount = totalPcs.toInt();
     final totalAmt = _firstDouble([
       json['Total_Amt'],
+      json['Total_Price'],
       json['Gross_Amt'],
       json['Net_Amt'],
+      json['Invoice_Amt'],
       json['PendingAmount'],
+      json['Pending_Amount'],
+      json['Pending_Amt'],
       json['Amount'],
+      json['Final_Amt'],
     ]);
     final netAmt = _firstDouble([
       json['Net_Amt'],
       json['Total_Amt'],
-      json['PendingAmount'],
-      json['Grand_Total'],
+      json['Total_Price'],
       json['Invoice_Amt'],
+      json['PendingAmount'],
+      json['Pending_Amount'],
+      json['Pending_Amt'],
+      json['Grand_Total'],
+      json['Final_Amt'],
     ]);
     final averagePrice = _firstDouble([
       json['Price_Per_Cts'],
+      json['InvoiceRate'],
       json['PendindRate'],
       json['PendingRate'],
+      json['Pending_Rate'],
+      json['Pending_Price_Per_Cts'],
       json['Average_Price'],
+      json['PerCts_Price'],
+      json['Total_Price'],
     ]);
     final taxRate = _firstDouble([
       json['Tax_Rate'],
@@ -478,6 +537,9 @@ class Invoice {
     final invoiceId = _asInt(
       _firstNonEmpty([
         json['Sale_Invoice_ID'],
+        json['Mix_Sales_ID'],
+        json['Rough_Sales_Id'],
+        json['Rough_Sales_ID'],
         json['Order_ID'],
         json['Invoice_ID'],
         json['Tran_Id'],
@@ -542,6 +604,17 @@ class Invoice {
       deliveredDate: deliveredDate,
       mailTelephoneNo: mailTelephoneNo,
       shipTelephoneNo: shipTelephoneNo,
+      receivePartyName: _firstNonEmpty([
+        json['Receive_Party_Name'],
+        json['ReceivePartyName'],
+      ]),
+      receivePartyMobileNo: _firstNonEmpty([
+        json['Receive_Party_MobileNo'],
+        json['ReceivePartyMobileNo'],
+      ]),
+      totalMetalWeight: _firstDouble([
+        json['Total_Metal_Weight'],
+      ]),
     );
   }
 }
@@ -638,6 +711,8 @@ List<Invoice> groupDeliveryStonesIntoInvoices(
             first['Sale_Invoice_ID'],
             first['Invoice_ID'],
             first['Memo_ID'],
+            first['Transaction_ID'],
+            first['Tran_Id'],
           ]),
         ),
         title: partyName.isNotEmpty
@@ -680,12 +755,38 @@ List<Invoice> groupDeliveryStonesIntoInvoices(
         shipTelephoneNo: _displayInvoicePhone(
           _sanitizeInvoicePhone(first['ShipTelephoneNo']?.toString() ?? ''),
         ),
+        receivePartyName: _firstNonEmpty([
+          first['Receive_Party_Name'],
+          first['ReceivePartyName'],
+        ]),
+        receivePartyMobileNo: _firstNonEmpty([
+          first['Receive_Party_MobileNo'],
+          first['ReceivePartyMobileNo'],
+        ]),
+        totalMetalWeight: _groupedMetalWeight(stones, first),
       ),
     );
   }
 
   invoices.sort((a, b) => b.date.compareTo(a.date));
   return invoices;
+}
+
+double _groupedMetalWeight(
+  List<Map<String, dynamic>> stones,
+  Map<String, dynamic> first,
+) {
+  final header = _asDouble(first['Total_Metal_Weight']);
+  if (header != 0) {
+    final sameOnAll = stones.every(
+      (stone) => _asDouble(stone['Total_Metal_Weight']) == header,
+    );
+    if (sameOnAll) return header;
+  }
+  return stones.fold<double>(
+    0,
+    (sum, stone) => sum + _asDouble(stone['Total_Metal_Weight']),
+  );
 }
 
 bool _isStoneDetailRow(Map<String, dynamic> json) {

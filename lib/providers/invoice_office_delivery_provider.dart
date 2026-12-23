@@ -3,12 +3,16 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../constant/api_constants.dart';
+import '../models/delivery_jewellery_invoice_model.dart';
+import '../models/delivery_mix_invoice_model.dart';
+import '../models/delivery_rough_invoice_model.dart';
 import '../models/invoice.dart';
 import '../models/login.dart';
 import '../models/party.dart';
 import '../services/api_service.dart';
 import '../services/client_code_storage.dart';
 import '../services/get_stroage_data.dart';
+import '../utills/app_permissions.dart';
 import '../utills/print_full_json.dart';
 
 class InvoiceOfficeDeliveryProvider extends ChangeNotifier {
@@ -87,6 +91,133 @@ ScrollController cOntroller = ScrollController();
   String get selectedDeliveredStatus => _selectedDeliveredStatus;
   String get deliveredStatusForApi =>
       _selectedDeliveredStatus == 'ALL' ? '' : _selectedDeliveredStatus;
+
+  // ---- Module tabs (Stock / Jewellery / Mix / Rough) ----
+  String _activeModule = AppPermissions.moduleStock;
+  List<Invoice> _jewelleryInvoices = [];
+  List<Invoice> _filteredJewellery = [];
+  bool _isJewelleryLoading = false;
+  String? _jewelleryError;
+
+  List<Invoice> _mixInvoices = [];
+  List<Invoice> _filteredMix = [];
+  bool _isMixLoading = false;
+  String? _mixError;
+
+  List<Invoice> _roughInvoices = [];
+  List<Invoice> _filteredRough = [];
+  bool _isRoughLoading = false;
+  String? _roughError;
+
+  String get activeModule => _activeModule;
+  bool get isJewellery => _activeModule == AppPermissions.moduleJewellery;
+  bool get isMix => _activeModule == AppPermissions.moduleMix;
+  bool get isRough => _activeModule == AppPermissions.moduleRough;
+  List<Invoice> get jewelleryInvoices => List.unmodifiable(_filteredJewellery);
+  bool get isJewelleryLoading => _isJewelleryLoading;
+  String? get jewelleryError => _jewelleryError;
+  List<Invoice> get mixInvoices => List.unmodifiable(_filteredMix);
+  bool get isMixLoading => _isMixLoading;
+  String? get mixError => _mixError;
+  List<Invoice> get roughInvoices => List.unmodifiable(_filteredRough);
+  bool get isRoughLoading => _isRoughLoading;
+  String? get roughError => _roughError;
+
+  bool get isListLoading {
+    if (isJewellery) return _isJewelleryLoading;
+    if (isMix) return _isMixLoading;
+    if (isRough) return _isRoughLoading;
+    return _isInvoicesLoading;
+  }
+
+  double _moduleAmt(List<Invoice> rows) => rows.fold(
+        0.0,
+        (s, e) => s + (e.listGrandTotal != 0 ? e.listGrandTotal : e.grandTotal),
+      );
+  double _moduleCts(List<Invoice> rows) =>
+      rows.fold(0.0, (s, e) => s + e.totalCarat);
+  double _modulePricePerCts(List<Invoice> rows) => _weightedPricePerCts(
+        rows,
+        (e) => e.averageRate,
+        (e) => e.totalCarat,
+      );
+  double _moduleMetalWeight(List<Invoice> rows) =>
+      rows.fold(0.0, (s, e) => s + e.totalMetalWeight);
+
+  int get summaryCount {
+    if (isJewellery) return _filteredJewellery.length;
+    if (isMix) return _filteredMix.length;
+    if (isRough) return _filteredRough.length;
+    return _totalCount;
+  }
+
+  double get summaryAmt {
+    if (isJewellery) return _moduleAmt(_filteredJewellery);
+    if (isMix) return _moduleAmt(_filteredMix);
+    if (isRough) return _moduleAmt(_filteredRough);
+    return _totalAmt;
+  }
+
+  double get summaryCts {
+    if (isJewellery) return _moduleCts(_filteredJewellery);
+    if (isMix) return _moduleCts(_filteredMix);
+    if (isRough) return _moduleCts(_filteredRough);
+    return _totalCts;
+  }
+
+  double get summaryMetalWeight =>
+      isJewellery ? _moduleMetalWeight(_filteredJewellery) : 0;
+  double get summaryStoneWeight =>
+      isJewellery ? _moduleCts(_filteredJewellery) : summaryCts;
+
+  double get summaryAvgRate {
+    final cts = summaryCts;
+    if (isJewellery || isMix || isRough) {
+      return cts > 0 ? summaryAmt / cts : 0;
+    }
+    return _totalRate;
+  }
+
+  double get summaryPricePerCts {
+    if (isMix) return _modulePricePerCts(_filteredMix);
+    if (isRough) return _modulePricePerCts(_filteredRough);
+    return 0;
+  }
+
+  Future<void> setActiveModule(String moduleId) async {
+    if (_activeModule == moduleId) return;
+    _activeModule = moduleId;
+    searchController.clear();
+    notifyListeners();
+
+    if (moduleId == AppPermissions.moduleJewellery) {
+      await loadJewellery();
+      return;
+    }
+    if (moduleId == AppPermissions.moduleMix) {
+      await loadMix();
+      return;
+    }
+    if (moduleId == AppPermissions.moduleRough) {
+      await loadRough();
+      return;
+    }
+    if (moduleId == AppPermissions.moduleStock) {
+      await loadInvoices(reset: true);
+    }
+  }
+
+  Future<void> refreshActiveList({bool silent = false}) async {
+    if (isJewellery) {
+      await loadJewellery(silent: silent);
+    } else if (isMix) {
+      await loadMix(silent: silent);
+    } else if (isRough) {
+      await loadRough(silent: silent);
+    } else {
+      await loadInvoices(reset: true, silent: silent);
+    }
+  }
 
   Future<void> _bootstrap() async {
     await loadParties();
@@ -533,7 +664,7 @@ ScrollController cOntroller = ScrollController();
   Future<void> selectParty(Party? party) async {
     _selectedParty = party;
     notifyListeners();
-    await loadInvoices();
+    await refreshActiveList();
   }
 
   Future<void> selectDeliveredStatus(String status) async {
@@ -542,7 +673,7 @@ ScrollController cOntroller = ScrollController();
     if (_selectedDeliveredStatus == normalized) return;
     _selectedDeliveredStatus = normalized;
     notifyListeners();
-    await loadInvoices();
+    await refreshActiveList();
   }
 
   /// Map an invoice card status to list filter value for Type=2 detail calls.
@@ -567,17 +698,394 @@ ScrollController cOntroller = ScrollController();
 
   void _applyInvoiceFilter({required bool notify}) {
     final query = searchController.text.trim().toLowerCase();
+    bool matches(Invoice invoice) =>
+        invoice.title.toLowerCase().contains(query) ||
+        invoice.id.toLowerCase().contains(query) ||
+        invoice.description.toLowerCase().contains(query) ||
+        invoice.customerName.toLowerCase().contains(query) ||
+        invoice.entryBy.toLowerCase().contains(query) ||
+        invoice.billType.toLowerCase().contains(query);
+
     _filteredInvoices = query.isEmpty
         ? List<Invoice>.from(_invoices)
-        : _invoices.where((invoice) {
-            return invoice.title.toLowerCase().contains(query) ||
-                invoice.id.toLowerCase().contains(query) ||
-                invoice.description.toLowerCase().contains(query) ||
-                invoice.customerName.toLowerCase().contains(query) ||
-                invoice.entryBy.toLowerCase().contains(query) ||
-                invoice.billType.toLowerCase().contains(query);
-          }).toList();
+        : _invoices.where(matches).toList();
+
+    _filteredJewellery = query.isEmpty
+        ? List<Invoice>.from(_jewelleryInvoices)
+        : _jewelleryInvoices.where(matches).toList();
+
+    _filteredMix = query.isEmpty
+        ? List<Invoice>.from(_mixInvoices)
+        : _mixInvoices.where(matches).toList();
+
+    _filteredRough = query.isEmpty
+        ? List<Invoice>.from(_roughInvoices)
+        : _roughInvoices.where(matches).toList();
+
     if (notify) notifyListeners();
+  }
+
+  /// Mix office list/detail uses FormType OFFICE; Rough uses blank FormType.
+  static const String mixOfficeFormType = 'OFFICE';
+  static const String roughOfficeFormType = '';
+
+  Future<InvoiceSummaryResponse> _fetchModuleOfficeList({
+    required String endpoint,
+    required String logLabel,
+    required String formType,
+    required int pageNum,
+    required int pageSize,
+  }) async {
+    final loginUser = _readSavedLoginUser();
+    if (loginUser == null) {
+      throw StateError('Login session not found. Please login again.');
+    }
+
+    final productId = await clientCodeStorage.getClientCode();
+    if (productId == null || productId.isEmpty) {
+      throw StateError('Product id not found.');
+    }
+
+    final requestData = {
+      'login': loginUser.toJson(),
+      'filters': {
+        'Type': 1,
+        'Tran_No': '',
+        'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
+        'DeliveredStatus': deliveredStatusForApi,
+        'FormType': formType,
+        'PageSize': pageSize,
+        'PageNum': pageNum,
+      },
+      'Product_ID': productId,
+    };
+
+    final logVerbose = pageNum == 0;
+    if (logVerbose) {
+      print('========== $logLabel REQUEST ==========');
+      print(
+        const JsonEncoder.withIndent('  ').convert(
+          Map<String, dynamic>.from(requestData)..remove('login'),
+        ),
+      );
+      print('=======================================');
+    } else {
+      debugPrint('$logLabel page=$pageNum size=$pageSize');
+    }
+
+    final response = await apiService.postRequest(endpoint, data: requestData);
+    final raw = response.data;
+    if (logVerbose) {
+      printFullJson('$logLabel RESPONSE', raw);
+    }
+
+    if (raw is Map<String, dynamic>) {
+      return InvoiceSummaryResponse.fromJson(raw);
+    }
+    if (raw is Map) {
+      return InvoiceSummaryResponse.fromJson(Map<String, dynamic>.from(raw));
+    }
+
+    return const InvoiceSummaryResponse(
+      message: 'Invalid response from server',
+      error: 'Invalid response from server',
+      rows: [],
+      totalPcs: 0,
+      totalCts: 0,
+      totalRate: 0,
+      totalAmt: 0,
+      totalCount: 0,
+      isSessionExpire: false,
+      isSuccess: false,
+      statusCode: '',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchModuleOfficeDetailRows({
+    required String endpoint,
+    required String logLabel,
+    required String saleInvoiceNo,
+    required String formType,
+  }) async {
+    final tranNo = saleInvoiceNo.trim();
+    if (tranNo.isEmpty) {
+      throw StateError('Invoice number is required');
+    }
+
+    final loginUser = _readSavedLoginUser();
+    if (loginUser == null) {
+      throw StateError('Login session not found. Please login again.');
+    }
+
+    final productId = await clientCodeStorage.getClientCode();
+    if (productId == null || productId.isEmpty) {
+      throw StateError('Product id not found.');
+    }
+
+    final requestData = {
+      'login': loginUser.toJson(),
+      'filters': {
+        'Type': 2,
+        'Tran_No': tranNo,
+        'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
+        'DeliveredStatus': deliveredStatusForApi,
+        'FormType': formType,
+        'PageSize': 0,
+        'PageNum': 0,
+      },
+      'Product_ID': productId,
+    };
+
+    print('========== $logLabel REQUEST ==========');
+    print(
+      const JsonEncoder.withIndent('  ').convert(
+        Map<String, dynamic>.from(requestData)..remove('login'),
+      ),
+    );
+    print('=======================================');
+
+    final response = await apiService.postRequest(endpoint, data: requestData);
+    final raw = response.data;
+    printFullJson('$logLabel RESPONSE', raw);
+
+    if (raw is! Map) {
+      throw StateError('Invalid response from server');
+    }
+
+    final ok = raw['IsSuccess'] == true;
+    if (!ok) {
+      final err = '${raw['Error'] ?? ''}'.trim();
+      final msg = '${raw['Message'] ?? ''}'.trim();
+      throw StateError(
+        raw['IsSessionExpire'] == true
+            ? 'Session expired. Please login again.'
+            : err.isNotEmpty
+                ? err
+                : (msg.isNotEmpty ? msg : 'Unable to load invoice details'),
+      );
+    }
+
+    final result = raw['Result'];
+    if (result is! List) return [];
+    return result
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<void> _loadModulePaged({
+    required bool reset,
+    required bool silent,
+    required String endpoint,
+    required String logLabel,
+    required String formType,
+    required bool Function() isLoading,
+    required void Function(bool) setLoading,
+    required String? Function() getError,
+    required void Function(String?) setError,
+    required List<Invoice> Function() getItems,
+    required void Function(List<Invoice>) setItems,
+    required String emptyError,
+  }) async {
+    if (reset) {
+      if (isLoading() || _isSilentRefreshing) return;
+      _pageNum = 0;
+      _hasMore = true;
+      _isLoadingMore = false;
+      setError(null);
+      if (silent) {
+        _isSilentRefreshing = true;
+      } else {
+        setLoading(true);
+        notifyListeners();
+      }
+    } else {
+      if (!_hasMore || isLoading() || _isLoadingMore || _isSilentRefreshing) {
+        return;
+      }
+      _isLoadingMore = true;
+      setError(null);
+      notifyListeners();
+    }
+
+    try {
+      final requestPage = reset ? 0 : _pageNum + 1;
+      final response = await _fetchModuleOfficeList(
+        endpoint: endpoint,
+        logLabel: logLabel,
+        formType: formType,
+        pageNum: requestPage,
+        pageSize: pageSize,
+      );
+
+      if (!response.isInvoiceListSuccess) {
+        setError(
+          response.error.isNotEmpty
+              ? response.error
+              : (response.message.isNotEmpty
+                  ? response.message
+                  : emptyError),
+        );
+        if (reset && !silent) setItems([]);
+        setLoading(false);
+        _isLoadingMore = false;
+        _isSilentRefreshing = false;
+        notifyListeners();
+        return;
+      }
+
+      final rows = response.rows;
+      var addedCount = 0;
+      final current = List<Invoice>.from(getItems());
+      if (reset) {
+        setItems(rows);
+        addedCount = rows.length;
+      } else {
+        final existingIds = current
+            .map((i) => i.invoiceId > 0 ? 'id_${i.invoiceId}' : 'no_${i.id}')
+            .toSet();
+        for (final invoice in rows) {
+          final key =
+              invoice.invoiceId > 0 ? 'id_${invoice.invoiceId}' : 'no_${invoice.id}';
+          if (!existingIds.contains(key)) {
+            current.add(invoice);
+            addedCount++;
+          }
+        }
+        setItems(current);
+      }
+
+      _pageNum = requestPage;
+      final loaded = getItems();
+      final apiTotalCount = response.totalCount;
+      _totalCount = apiTotalCount > 0 ? apiTotalCount : loaded.length;
+      _totalPcs = response.totalPcs;
+      _totalRate = response.totalRate;
+      _totalAmt = response.totalAmt;
+      _totalCts = response.totalCts;
+      _hasMore = rows.isNotEmpty &&
+          addedCount > 0 &&
+          rows.length >= pageSize &&
+          (apiTotalCount <= 0 || loaded.length < apiTotalCount);
+      setError(null);
+      _applyInvoiceFilter(notify: false);
+
+      debugPrint(
+        '$logLabel loaded → page=$_pageNum, pageRows=${rows.length}, '
+        'added=$addedCount, totalLoaded=${loaded.length}, '
+        'apiTotal=$apiTotalCount, hasMore=$_hasMore',
+      );
+
+      setLoading(false);
+      _isLoadingMore = false;
+      _isSilentRefreshing = false;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('$logLabel ERROR: $e');
+      setError(emptyError);
+      if (reset && !silent) setItems([]);
+      setLoading(false);
+      _isLoadingMore = false;
+      _isSilentRefreshing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadJewellery({bool reset = true, bool silent = false}) {
+    return _loadModulePaged(
+      reset: reset,
+      silent: silent,
+      endpoint: ApiConstants.getJewelleryInvoiceDelivery,
+      logLabel: 'get-Jewellery-Invoice-Delivery (OFFICE)',
+      formType: listFormType,
+      isLoading: () => _isJewelleryLoading,
+      setLoading: (v) => _isJewelleryLoading = v,
+      getError: () => _jewelleryError,
+      setError: (v) => _jewelleryError = v,
+      getItems: () => _jewelleryInvoices,
+      setItems: (v) => _jewelleryInvoices = v,
+      emptyError: 'Unable to load jewellery invoices. Please try again.',
+    );
+  }
+
+  /// Detail: Type=2, FormType=OFFICE, [Tran_No] = Sale_Invoice_No.
+  Future<List<JewelleryInvoiceItem>> loadJewelleryOfficeDetail(
+    String saleInvoiceNo,
+  ) async {
+    final rows = await _fetchModuleOfficeDetailRows(
+      endpoint: ApiConstants.getJewelleryInvoiceDelivery,
+      logLabel: 'get-Jewellery-Invoice-Delivery (OFFICE DETAIL)',
+      saleInvoiceNo: saleInvoiceNo,
+      formType: listFormType,
+    );
+    return rows.map(JewelleryInvoiceItem.fromJson).toList();
+  }
+
+  Future<void> loadMix({bool reset = true, bool silent = false}) {
+    return _loadModulePaged(
+      reset: reset,
+      silent: silent,
+      endpoint: ApiConstants.getMixInvoiceDelivery,
+      logLabel: 'get-Mix-Invoice-Delivery (OFFICE)',
+      formType: mixOfficeFormType,
+      isLoading: () => _isMixLoading,
+      setLoading: (v) => _isMixLoading = v,
+      getError: () => _mixError,
+      setError: (v) => _mixError = v,
+      getItems: () => _mixInvoices,
+      setItems: (v) => _mixInvoices = v,
+      emptyError: 'Unable to load mix invoices. Please try again.',
+    );
+  }
+
+  /// Detail: Type=2, FormType=OFFICE, [Tran_No] = Sale_Invoice_No.
+  Future<List<MixInvoiceDeliveryItem>> loadMixOfficeDetail(
+    String saleInvoiceNo,
+  ) async {
+    final rows = await _fetchModuleOfficeDetailRows(
+      endpoint: ApiConstants.getMixInvoiceDelivery,
+      logLabel: 'get-Mix-Invoice-Delivery (OFFICE DETAIL)',
+      saleInvoiceNo: saleInvoiceNo,
+      formType: mixOfficeFormType,
+    );
+    return rows.map(MixInvoiceDeliveryItem.fromJson).toList();
+  }
+
+  Future<void> loadRough({bool reset = true, bool silent = false}) {
+    return _loadModulePaged(
+      reset: reset,
+      silent: silent,
+      endpoint: ApiConstants.getRoughInvoiceDelivery,
+      logLabel: 'get-Rough-Invoice-Delivery',
+      formType: listFormType,
+      isLoading: () => _isRoughLoading,
+      setLoading: (v) => _isRoughLoading = v,
+      getError: () => _roughError,
+      setError: (v) => _roughError = v,
+      getItems: () => _roughInvoices,
+      setItems: (v) => _roughInvoices = v,
+      emptyError: 'Unable to load rough invoices. Please try again.',
+    );
+  }
+
+  /// Detail: Type=2, FormType blank, [Tran_No] = Sale_Invoice_No.
+  Future<List<RoughInvoiceDeliveryItem>> loadRoughOfficeDetail(
+    String saleInvoiceNo,
+  ) async {
+    final rows = await _fetchModuleOfficeDetailRows(
+      endpoint: ApiConstants.getRoughInvoiceDelivery,
+      logLabel: 'get-Rough-Invoice-Delivery (DETAIL)',
+      saleInvoiceNo: saleInvoiceNo,
+      formType: roughOfficeFormType,
+    );
+    return rows.map(RoughInvoiceDeliveryItem.fromJson).toList();
+  }
+
+  Future<void> loadMoreActive() {
+    if (isJewellery) return loadJewellery(reset: false);
+    if (isMix) return loadMix(reset: false);
+    if (isRough) return loadRough(reset: false);
+    return loadMoreInvoices();
   }
 
   @override
@@ -587,4 +1095,21 @@ ScrollController cOntroller = ScrollController();
       ..dispose();
     super.dispose();
   }
+}
+
+double _weightedPricePerCts<T>(
+  List<T> rows,
+  double Function(T row) rateOf,
+  double Function(T row) ctsOf,
+) {
+  var weighted = 0.0;
+  var cts = 0.0;
+  for (final row in rows) {
+    final rowCts = ctsOf(row);
+    final rate = rateOf(row);
+    if (rowCts <= 0 || rate == 0) continue;
+    weighted += rate * rowCts;
+    cts += rowCts;
+  }
+  return cts > 0 ? weighted / cts : 0;
 }

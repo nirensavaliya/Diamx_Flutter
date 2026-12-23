@@ -19,6 +19,7 @@ import '../../utills/app_images.dart';
 import '../../utills/app_toast.dart';
 import '../../utills/pdf_file_helper.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/receive_party_fields.dart';
 
 class MemoOfficeDeliveryDetailScreen extends StatefulWidget {
   const MemoOfficeDeliveryDetailScreen({super.key, required this.memo});
@@ -1131,10 +1132,35 @@ class _PdfHeaderIconButton extends StatelessWidget {
   }
 }
 
-class _MemoPrintFormatDialog extends StatelessWidget {
+class _MemoPrintFormatDialog extends StatefulWidget {
   const _MemoPrintFormatDialog({required this.showSignatureAction});
 
   final bool showSignatureAction;
+
+  @override
+  State<_MemoPrintFormatDialog> createState() => _MemoPrintFormatDialogState();
+}
+
+class _MemoPrintFormatDialogState extends State<_MemoPrintFormatDialog> {
+  final _receivePartyNameController = TextEditingController();
+  final _receivePartyMobileController = TextEditingController();
+
+  bool get showSignatureAction => widget.showSignatureAction;
+
+  @override
+  void dispose() {
+    _receivePartyNameController.dispose();
+    _receivePartyMobileController.dispose();
+    super.dispose();
+  }
+
+  String? _receivePartyError() {
+    if (!showSignatureAction) return null;
+    return receivePartyValidationError(
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1157,7 +1183,8 @@ class _MemoPrintFormatDialog extends StatelessWidget {
           ),
           content: SizedBox(
             width: maxWidth.clamp(280, 380),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1281,8 +1308,15 @@ class _MemoPrintFormatDialog extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  ReceivePartyFields(
+                    nameController: _receivePartyNameController,
+                    mobileController: _receivePartyMobileController,
+                    enabled: !provider.isBusy,
+                  ),
                 ],
               ],
+            ),
             ),
           ),
           actions: [
@@ -1317,6 +1351,17 @@ class _MemoPrintFormatDialog extends StatelessWidget {
     BuildContext context,
     MemoOfficeDeliveryPrintProvider provider,
   ) async {
+    final receiveError = _receivePartyError();
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
+        isSuccess: false,
+      );
+      return;
+    }
+
     final signature = await showDialog<Uint8List>(
       context: context,
       barrierDismissible: false,
@@ -1327,6 +1372,8 @@ class _MemoPrintFormatDialog extends StatelessWidget {
     final uploaded = await provider.uploadSignature(
       signatureBytes: signature,
       fileName: 'signature.png',
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
     );
     if (!context.mounted) return;
 
@@ -1380,6 +1427,16 @@ class _MemoPrintFormatDialog extends StatelessWidget {
         context: context,
         title: 'Error',
         message: 'Please add signature before printing.',
+        isSuccess: false,
+      );
+      return;
+    }
+    final receiveError = _receivePartyError();
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
         isSuccess: false,
       );
       return;

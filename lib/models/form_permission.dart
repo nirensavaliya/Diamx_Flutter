@@ -5,6 +5,26 @@ class FormCodes {
   static const String saleOfficeDelivery = 'SaleOfficeDelivery';
   static const String dashboard = 'Dashboard';
   static const String deliveryDashboard = 'DeliveryDashboard';
+
+  // Jewellery delivery forms
+  static const String jewelleryMemoDelivery = 'JewelleryMemoDelivery';
+  static const String jewelleryMemoOfficeDelivery =
+      'JewelleryMemoOfficeDelivery';
+  static const String jewellerySaleDelivery = 'JewellerySaleDelivery';
+  static const String jewellerySaleOfficeDelivery =
+      'JewellerySaleOfficeDelivery';
+
+  // Mix delivery forms
+  static const String mixMemoDelivery = 'MixMemoDelivery';
+  static const String mixMemoOfficeDelivery = 'MixMemoOfficeDelivery';
+  static const String mixSaleDelivery = 'MixSaleDelivery';
+  static const String mixSaleOfficeDelivery = 'MixSaleOfficeDelivery';
+
+  // Rough delivery forms
+  static const String roughMemoDelivery = 'RoughMemoDelivery';
+  static const String roughMemoOfficeDelivery = 'RoughMemoOfficeDelivery';
+  static const String roughSaleDelivery = 'RoughSaleDelivery';
+  static const String roughSaleOfficeDelivery = 'RoughSaleOfficeDelivery';
 }
 
 class FormPermissionListResponse {

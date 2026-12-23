@@ -43,6 +43,54 @@ class PermissionProvider extends ChangeNotifier {
   bool get canViewSaleOfficeDelivery =>
       canView(FormCodes.saleOfficeDelivery);
 
+  bool get canViewJewelleryMemoDelivery =>
+      canView(FormCodes.jewelleryMemoDelivery);
+  bool get canViewJewelleryMemoOfficeDelivery =>
+      canView(FormCodes.jewelleryMemoOfficeDelivery);
+  bool get canViewJewellerySaleDelivery =>
+      canView(FormCodes.jewellerySaleDelivery);
+  bool get canViewJewellerySaleOfficeDelivery =>
+      canView(FormCodes.jewellerySaleOfficeDelivery);
+
+  bool get canViewMixMemoDelivery => canView(FormCodes.mixMemoDelivery);
+  bool get canViewMixMemoOfficeDelivery =>
+      canView(FormCodes.mixMemoOfficeDelivery);
+  bool get canViewMixSaleDelivery => canView(FormCodes.mixSaleDelivery);
+  bool get canViewMixSaleOfficeDelivery =>
+      canView(FormCodes.mixSaleOfficeDelivery);
+
+  bool get canViewRoughMemoDelivery => canView(FormCodes.roughMemoDelivery);
+  bool get canViewRoughMemoOfficeDelivery =>
+      canView(FormCodes.roughMemoOfficeDelivery);
+  bool get canViewRoughSaleDelivery => canView(FormCodes.roughSaleDelivery);
+  bool get canViewRoughSaleOfficeDelivery =>
+      canView(FormCodes.roughSaleOfficeDelivery);
+
+  /// Home card: show if Stock form OR any module delivery form is viewable.
+  bool get canAccessMemoDeliveryScreen =>
+      canViewMemoDelivery ||
+      canViewJewelleryMemoDelivery ||
+      canViewMixMemoDelivery ||
+      canViewRoughMemoDelivery;
+
+  bool get canAccessSaleDeliveryScreen =>
+      canViewSaleDelivery ||
+      canViewJewellerySaleDelivery ||
+      canViewMixSaleDelivery ||
+      canViewRoughSaleDelivery;
+
+  bool get canAccessMemoOfficeDeliveryScreen =>
+      canViewMemoOfficeDelivery ||
+      canViewJewelleryMemoOfficeDelivery ||
+      canViewMixMemoOfficeDelivery ||
+      canViewRoughMemoOfficeDelivery;
+
+  bool get canAccessSaleOfficeDeliveryScreen =>
+      canViewSaleOfficeDelivery ||
+      canViewJewellerySaleOfficeDelivery ||
+      canViewMixSaleOfficeDelivery ||
+      canViewRoughSaleOfficeDelivery;
+
   bool get canPrintMemoDelivery => canPrint(FormCodes.memoDelivery);
   bool get canPrintSaleDelivery => canPrint(FormCodes.saleDelivery);
   bool get canPrintMemoOfficeDelivery =>
@@ -195,6 +243,14 @@ class PermissionProvider extends ChangeNotifier {
     if (permissions.isEmpty) return;
     _applyPermissions(permissions);
     _hasLoadedFromApi = true;
+  }
+
+  /// Re-read saved form permissions (e.g. after login).
+  void reloadFromStorage() {
+    final permissions = readSavedPermissions();
+    _applyPermissions(permissions);
+    _hasLoadedFromApi = permissions.isNotEmpty;
+    notifyListeners();
   }
 
   void _applyPermissions(List<FormPermission> permissions) {

@@ -76,6 +76,16 @@ class AdminTransactionProvider extends ChangeNotifier {
   double get saleTotalAmount =>
       _saleList.fold(0.0, (sum, item) => sum + item.netAmt);
 
+  // get-sales-invoice-detail
+  List<AdminSaleDetailStone> _saleDetailStones = [];
+  bool _isSaleDetailLoading = false;
+  String? _saleDetailError;
+
+  List<AdminSaleDetailStone> get saleDetailStones =>
+      List.unmodifiable(_saleDetailStones);
+  bool get isSaleDetailLoading => _isSaleDetailLoading;
+  String? get saleDetailError => _saleDetailError;
+
 // get-hold-summary
   List<AdminHoldSummary> _holdList = [];
   bool _isHoldLoading = false;
@@ -211,6 +221,80 @@ class AdminTransactionProvider extends ChangeNotifier {
       _memoError = 'Unable to load memo summary. Please try again.';
     } finally {
       _isMemoLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadSaleDetail({
+    required int invoiceId,
+    required String invoiceNo,
+  }) async {
+    _isSaleDetailLoading = true;
+    _saleDetailError = null;
+    _saleDetailStones = [];
+    notifyListeners();
+
+    try {
+      final loginUser = _readSavedLoginUser();
+      if (loginUser == null) {
+        _saleDetailError = 'Login session not found. Please login again.';
+        return;
+      }
+
+      final productId = await clientCodeStorage.getClientCode();
+      if (productId == null || productId.isEmpty) {
+        _saleDetailError = 'Product id not found.';
+        return;
+      }
+
+      final requestData = {
+        'login': loginUser.toJson(),
+        'filters': {
+          'Sale_Invoice_ID': invoiceId,
+          'Sale_Invoice_No': invoiceNo,
+          'PartyIDs': '',
+          'Status': '',
+          'CertificateStatus': '',
+          'PaymentType': 'ALL',
+          'FromDate': '',
+          'ToDate': '',
+        },
+        'Product_ID': productId,
+      };
+
+      print('loadSaleDetail-------${const JsonEncoder.withIndent('  ').convert(requestData['filters'])}');
+
+      final response = await apiService.postRequest(
+        ApiConstants.getAdminSalesInvoiceDetail,
+        data: requestData,
+      );
+
+      final raw = response.data;
+      debugPrint('Admin sale detail RAW: $raw');
+
+      if (raw is! Map) {
+        _saleDetailError = 'Invalid response from server';
+        return;
+      }
+
+      final parsed = AdminSaleDetailResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+
+      if (!parsed.isValidSuccess) {
+        _saleDetailError = parsed.error.isNotEmpty
+            ? parsed.error
+            : (parsed.message.isNotEmpty
+            ? parsed.message
+            : 'Unable to load sale details');
+      } else {
+        _saleDetailStones = parsed.rows;
+      }
+    } catch (e) {
+      debugPrint('Admin sale detail ERROR: $e');
+      _saleDetailError = 'Unable to load sale details. Please try again.';
+    } finally {
+      _isSaleDetailLoading = false;
       notifyListeners();
     }
   }

@@ -1,30 +1,76 @@
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../models/branch.dart';
+import '../../../models/login.dart';
+import '../../../providers/branch_session_provider.dart';
+import '../../../providers/permission_provider.dart';
+import '../../../services/get_stroage_data.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/app_images.dart';
+import '../../../utills/app_permissions.dart';
+import '../../../utills/app_toast.dart';
+import '../../../widgets/app_loader.dart';
 
 class CustomAppDrawer extends StatelessWidget {
   final ValueChanged<int> onItemSelected;
   final VoidCallback? onLogoutTap;
 
-  final String adminName;
-  final String adminEmail;
+  /// Optional overrides — agar null/empty ho to login data se read hoga.
+  final String? adminName;
+  final String? adminEmail;
 
   const CustomAppDrawer({
     super.key,
     required this.onItemSelected,
     this.onLogoutTap,
-    this.adminName = 'Admin',
-    this.adminEmail = 'admin@example.com',
+    this.adminName,
+    this.adminEmail,
   });
 
   static const Color _logoutColor = Color(0xFFE65B54);
 
+  LoginUser? _readLoginUser() {
+    try {
+      final raw = GetStorageData.readString(GetStorageData.loginData);
+      if (raw == null || raw.toString().isEmpty) return null;
+      final decoded = raw is String ? jsonDecode(raw) : raw;
+      if (decoded is! Map) return null;
+      return LoginResult.fromJson(Map<String, dynamic>.from(decoded)).login;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
+    final loginUser = _readLoginUser();
+    final permissions = context.watch<PermissionProvider>();
+
+
+    final displayName = (adminName != null && adminName!.trim().isNotEmpty)
+        ? adminName!.trim()
+        : (loginUser?.fullName.trim().isNotEmpty == true
+            ? loginUser!.fullName.trim()
+            : (loginUser?.loginName.trim().isNotEmpty == true
+                ? loginUser!.loginName.trim()
+                : 'Admin'));
+
+    final branchSession = context.watch<BranchSessionProvider>();
+    final branchName = branchSession.branchName.isNotEmpty
+        ? branchSession.branchName
+        : (loginUser?.branchName.trim() ?? '');
+    final departmentName = loginUser?.departmentName.trim() ?? '';
+    final yearName = loginUser?.yearName.trim() ?? '';
+    final companyName = loginUser?.companyName.trim() ?? '';
+
+    final fallbackLine = (adminEmail != null && adminEmail!.trim().isNotEmpty)
+        ? adminEmail!.trim()
+        : (companyName.isNotEmpty ? companyName : '');
 
     return Drawer(
       width: (width * 0.82).clamp(280.0, 360.0),
@@ -40,7 +86,14 @@ class CustomAppDrawer extends StatelessWidget {
         removeTop: true,
         child: Column(
           children: [
-            _buildHeader(context),
+            _buildHeader(
+              context,
+              displayName: displayName,
+              branchName: branchName,
+              departmentName: departmentName,
+              yearName: yearName,
+              fallbackLine: fallbackLine,
+            ),
 
             const SizedBox(height: 20),
 
@@ -69,52 +122,74 @@ class CustomAppDrawer extends StatelessWidget {
                 children: [
                   _menuItem(
                     context,
-                    index: 0,
-                    title: 'Memo Delivery',
-                    icon: Icons.description_outlined,
+                    index: 8,
+                    title: 'Dashboard',
+                    icon: Icons.dashboard_outlined,
                   ),
+                  if (AppPermissions.hasAnyTransactionModule)
+                    _menuItem(
+                      context,
+                      index: 7,
+                      title: 'Transactions',
+                      icon: Icons.receipt_long_outlined,
+                    ),
 
-                  _menuItem(
-                    context,
-                    index: 1,
-                    title: 'Invoice Delivery',
-                    icon: Icons.receipt_long_outlined,
-                  ),
+                  if (permissions.canAccessMemoDeliveryScreen)
+                    _menuItem(
+                      context,
+                      index: 0,
+                      title: 'Memo Delivery',
+                      icon: Icons.description_outlined,
+                    ),
 
-                  _menuItem(
-                    context,
-                    index: 2,
-                    title: 'Memo Office Delivery',
-                    icon: Icons.business_center_outlined,
-                  ),
+                  if (permissions.canAccessSaleDeliveryScreen)
+                    _menuItem(
+                      context,
+                      index: 1,
+                      title: 'Invoice Delivery',
+                      icon: Icons.receipt_long_outlined,
+                    ),
 
-                  _menuItem(
-                    context,
-                    index: 3,
-                    title: 'Invoice Office Delivery',
-                    icon: Icons.apartment_outlined,
-                  ),
+                  if (permissions.canAccessMemoOfficeDeliveryScreen)
+                    _menuItem(
+                      context,
+                      index: 2,
+                      title: 'Memo Office Delivery',
+                      icon: Icons.business_center_outlined,
+                    ),
 
-                  _menuItem(
-                    context,
-                    index: 4,
-                    title: 'Jewellery',
-                    icon: Icons.diamond_outlined,
-                  ),
+                  if (permissions.canAccessSaleOfficeDeliveryScreen)
+                    _menuItem(
+                      context,
+                      index: 3,
+                      title: 'Invoice Office Delivery',
+                      icon: Icons.apartment_outlined,
+                    ),
 
-                  _menuItem(
-                    context,
-                    index: 5,
-                    title: 'Mix Memo',
-                    icon: Icons.layers_outlined,
-                  ),
 
-                  _menuItem(
-                    context,
-                    index: 6,
-                    title: 'Rough Memo',
-                    icon: Icons.grain,
-                  ),
+                  // if (AppPermissions.jewellery)
+                  //   _menuItem(
+                  //     context,
+                  //     index: 4,
+                  //     title: 'Jewellery',
+                  //     icon: Icons.diamond_outlined,
+                  //   ),
+                  //
+                  // if (AppPermissions.mix)
+                  //   _menuItem(
+                  //     context,
+                  //     index: 5,
+                  //     title: 'Mix Memo',
+                  //     icon: Icons.layers_outlined,
+                  //   ),
+
+                  // if (AppPermissions.rough)
+                  //   _menuItem(
+                  //     context,
+                  //     index: 6,
+                  //     title: 'Rough Memo',
+                  //     icon: Icons.grain,
+                  //   ),
                 ],
               ),
             ),
@@ -129,10 +204,26 @@ class CustomAppDrawer extends StatelessWidget {
 
   // HEADER
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(
+    BuildContext context, {
+    required String displayName,
+    required String branchName,
+    required String departmentName,
+    required String yearName,
+    required String fallbackLine,
+  }) {
+    final showFallback = departmentName.isEmpty &&
+        yearName.isEmpty &&
+        fallbackLine.isNotEmpty;
+
     return Container(
       width: double.infinity,
-      padding:  EdgeInsets.fromLTRB(18,   MediaQuery.of(context).padding.top + 15, 18, 22),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        MediaQuery.of(context).padding.top + 15,
+        18,
+        22,
+      ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -149,6 +240,7 @@ class CustomAppDrawer extends StatelessWidget {
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // App Logo
           Container(
@@ -167,7 +259,7 @@ class CustomAppDrawer extends StatelessWidget {
 
           const SizedBox(width: 14),
 
-          // Admin Details
+          // Admin + login branch / dept / year
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,7 +269,7 @@ class CustomAppDrawer extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        adminName,
+                        displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -187,9 +279,7 @@ class CustomAppDrawer extends StatelessWidget {
                         ),
                       ),
                     ),
-
                     const SizedBox(width: 7),
-
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
@@ -211,18 +301,48 @@ class CustomAppDrawer extends StatelessWidget {
                   ],
                 ),
 
-                const SizedBox(height: 7),
+                const SizedBox(height: 8),
 
-                Text(
-                  adminEmail,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: FontFamily.montserratRegular,
-                    fontSize: 10,
-                    color: Colors.white.withValues(alpha: 0.78),
-                  ),
+                _branchSelector(
+                  context,
+                  branchName: branchName.isNotEmpty
+                      ? branchName
+                      : 'Select Branch',
                 ),
+
+                if (departmentName.isNotEmpty || yearName.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      if (departmentName.isNotEmpty)
+                        Expanded(
+                          child: _headerMetaRow(
+                            icon: Icons.business_center_outlined,
+                            label: departmentName,
+                          ),
+                        ),
+                      if (yearName.isNotEmpty)
+                        Expanded(
+                          child: _headerMetaRow(
+                            icon: Icons.calendar_today_outlined,
+                            label: yearName,
+                          ),
+                        ),
+                    ],
+                  ),
+                ] else if (showFallback) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    fallbackLine,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratRegular,
+                      fontSize: 10,
+                      color: Colors.white.withValues(alpha: 0.78),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -231,14 +351,186 @@ class CustomAppDrawer extends StatelessWidget {
     );
   }
 
+  Widget _branchSelector(
+    BuildContext context, {
+    required String branchName,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openBranchPicker(context),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Icon(
+                Icons.apartment_outlined,
+                size: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  branchName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 10,
+                    color: Colors.white.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBranchPicker(BuildContext context) async {
+    final session = context.read<BranchSessionProvider>();
+    AppLoader.show(context, message: 'Loading branches...');
+    try {
+      await session.loadBranches();
+    } finally {
+      AppLoader.hide();
+    }
+    if (!context.mounted) return;
+
+    if (session.branches.isEmpty) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: session.error ?? 'No branches found',
+        isSuccess: false,
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<Branch>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select Branch',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheetContext).size.height * 0.5,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: session.branches.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final branch = session.branches[index];
+                      final isSelected = branch.ledgerId == session.branchId;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          branch.displayName,
+                          style: TextStyle(
+                            fontFamily: isSelected
+                                ? FontFamily.montserratSemiBold
+                                : FontFamily.montserratMedium,
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(sheetContext, branch),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || !context.mounted) return;
+    if (selected.ledgerId == session.branchId) return;
+
+    final changed = await session.changeBranch(selected);
+    if (!context.mounted) return;
+    Utils().showToast(
+      context: context,
+      title: changed ? 'Success' : 'Error',
+      message: changed
+          ? 'Branch changed to ${selected.displayName}'
+          : 'Unable to change branch',
+      isSuccess: changed,
+    );
+  }
+
+  Widget _headerMetaRow({
+    required IconData icon,
+    required String label,
+  }) {
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: 12,
+          color: Colors.white.withValues(alpha: 0.85),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratMedium,
+              fontSize: 10,
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   // MENU ITEM
 
   Widget _menuItem(
-      BuildContext context, {
-        required int index,
-        required String title,
-        required IconData icon,
-      }) {
+    BuildContext context, {
+    required int index,
+    required String title,
+    required IconData icon,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -277,9 +569,7 @@ class CustomAppDrawer extends StatelessWidget {
                     size: 19,
                     color: AppColors.primaryDark,
                   ),
-
                   const SizedBox(width: 12),
-
                   Expanded(
                     child: Text(
                       title,
@@ -289,12 +579,6 @@ class CustomAppDrawer extends StatelessWidget {
                         color: AppColors.primaryDark,
                       ),
                     ),
-                  ),
-
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: AppColors.primaryDark.withValues(alpha: 0.65),
                   ),
                 ],
               ),
@@ -347,7 +631,6 @@ class CustomAppDrawer extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            // Navigator.pop(context);
             onLogoutTap?.call();
           },
           borderRadius: BorderRadius.circular(13),
@@ -362,9 +645,7 @@ class CustomAppDrawer extends StatelessWidget {
                     color: _logoutColor,
                     size: 19,
                   ),
-
                   const SizedBox(width: 12),
-
                   Expanded(
                     child: Text(
                       'Logout',
@@ -375,7 +656,6 @@ class CustomAppDrawer extends StatelessWidget {
                       ),
                     ),
                   ),
-
                   const Icon(
                     Icons.chevron_right_rounded,
                     color: _logoutColor,

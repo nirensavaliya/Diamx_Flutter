@@ -36,6 +36,9 @@ class AppBarAction {
 
 class CommonScaffold extends StatelessWidget {
   final String title;
+  /// Agar diya ho to title Text ki jagah ye widget AppBar center me dikhega
+  /// (jaise expandable search field).
+  final Widget? titleWidget;
   final Widget body;
   final List<AppBarAction> actions;
   final bool showBack;
@@ -50,6 +53,7 @@ class CommonScaffold extends StatelessWidget {
   const CommonScaffold({
     super.key,
     required this.title,
+    this.titleWidget,
     required this.body,
     this.actions = const [],
     this.showBack = false,
@@ -87,6 +91,7 @@ class CommonScaffold extends StatelessWidget {
               right: 0,
               child: CommonAppBar(
                 title: title,
+                titleWidget: titleWidget,
                 topPadding: topPadding,
                 height: headerHeight,
                 actions: actions,
@@ -125,9 +130,9 @@ class CommonScaffold extends StatelessWidget {
   }
 }
 
-// HomeScreen-style gradient app bar.
 class CommonAppBar extends StatelessWidget {
   final String title;
+  final Widget? titleWidget;
   final double topPadding;
   final double height;
   final List<AppBarAction> actions;
@@ -141,6 +146,7 @@ class CommonAppBar extends StatelessWidget {
   const CommonAppBar({
     super.key,
     required this.title,
+    this.titleWidget,
     required this.topPadding,
     required this.height,
     this.actions = const [],
@@ -217,30 +223,35 @@ class CommonAppBar extends StatelessWidget {
                 if (hasLeft) const SizedBox(width: 13),
 
                 Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (isHome)
-                        Image.asset(
-                          AppImages.appLogoTwo,
-                          height: 30,
-                          fit: BoxFit.contain,
+                  child: titleWidget != null
+                      ? Align(
                           alignment: Alignment.centerLeft,
+                          child: titleWidget,
                         )
-                      else
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: FontFamily.montserratBold,
-                            color: AppColors.white,
-                            fontSize: 19,
-                          ),
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (isHome)
+                              Image.asset(
+                                AppImages.appLogoTwo,
+                                height: 30,
+                                fit: BoxFit.contain,
+                                alignment: Alignment.centerLeft,
+                              )
+                            else
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: FontFamily.montserratBold,
+                                  color: AppColors.white,
+                                  fontSize: 19,
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
                 ),
 
                 if (isHome)

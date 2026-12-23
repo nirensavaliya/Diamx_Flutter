@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../../models/branch.dart';
 import '../../../models/dashboard_stock_model.dart';
+import '../../../providers/branch_session_provider.dart';
 import '../../../providers/dashboard_stock_provider.dart';
 import '../../../services/api_service.dart';
 import '../../../services/client_code_storage.dart';
@@ -47,6 +48,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   List<Branch> _branches = [];
   int? _selectedBranchId;
+  int? _lastSessionBranchId;
   bool _branchLoading = false;
   String? _branchError;
 
@@ -133,9 +135,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Icons.watch_outlined,
   ];
 
+  void _syncBranchFromSession(int branchId) {
+    if (branchId <= 0) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _lastSessionBranchId == branchId) return;
+      final previousBranchId = _lastSessionBranchId;
+      _lastSessionBranchId = branchId;
+      // First observation is the login branch already used by the dashboard filter.
+      if (previousBranchId == null) return;
+
+      setState(() => _selectedBranchId = branchId);
+      final stockProvider = context.read<DashboardStockProvider>();
+      while (stockProvider.isLoading && mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+      if (!mounted) return;
+      stockProvider.loadDashboardStock(branchId: branchId);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final dashboardProvider = context.watch<DashboardStockProvider>();
+    _syncBranchFromSession(context.watch<BranchSessionProvider>().branchId);
 
     return CommonScaffold(
       title: 'Dashboard',
@@ -153,7 +176,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
+                    // physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 115),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -540,9 +563,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Text(
               value,
               style: TextStyle(
-                fontFamily: FontFamily.montserratExtraBold,
+                fontFamily: FontFamily.montserratBold,
                 color: _textPrimary,
-                fontSize: 21,
+                fontSize: 17,
               ),
             ),
           ),
@@ -555,7 +578,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: FontFamily.montserratBold,
+                    fontFamily: FontFamily.montserratMedium,
                     color: _textPrimary,
                     fontSize: 10,
                   ),
@@ -568,7 +591,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   textAlign: TextAlign.end,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: FontFamily.montserratBold,
+                    fontFamily: FontFamily.montserratMedium,
                     color: iconColor,
                     fontSize: 10,
                   ),
@@ -737,7 +760,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 12),
 
         // Category UI only - no filtering
-        _buildCategoryTabs(),
+        // _buildCategoryTabs(),
 
         const SizedBox(height: 12),
 

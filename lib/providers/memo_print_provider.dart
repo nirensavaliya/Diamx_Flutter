@@ -55,6 +55,8 @@ class MemoPrintProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _signatureMessage;
   bool _shouldOpenSettings = false;
+  String receivePartyName = '';
+  String receivePartyMobileNo = '';
 
   Set<String> get selectedDiamondIds => Set.unmodifiable(_selectedDiamondIds);
   Uint8List? get signature => _signature;
@@ -276,13 +278,19 @@ class MemoPrintProvider extends ChangeNotifier {
     return uploadSignature(
       signatureBytes: pickResult.bytes!,
       fileName: pickResult.fileName ?? 'signature.png',
+      receivePartyName: receivePartyName,
+      receivePartyMobileNo: receivePartyMobileNo,
     );
   }
 
   Future<bool> uploadSignature({
     required Uint8List signatureBytes,
+    required String receivePartyName,
+    required String receivePartyMobileNo,
     String fileName = 'signature.png',
   }) async {
+    this.receivePartyName = receivePartyName.trim();
+    this.receivePartyMobileNo = receivePartyMobileNo.trim();
     _isUploadingSignature = true;
     _signatureMessage = null;
     _shouldOpenSettings = false;
@@ -315,6 +323,8 @@ class MemoPrintProvider extends ChangeNotifier {
         transactionType: 'Memo Issue',
         printId: _printId,
         fileName: fileName,
+        receivePartyName: receivePartyName.trim(),
+        receivePartyMobileNo: receivePartyMobileNo.trim(),
       );
 
       final isSuccess = _isSuccess(response);

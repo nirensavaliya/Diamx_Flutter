@@ -21,6 +21,12 @@ class ApiConstants {
   /// Available print templates for a form (Memo Issue, etc.).
   static const String getPrintListDetail = 'get-Print-List-detail';
 
+  /// Send delivery signature email for a transaction.
+  static const String sendEmailSignature = 'send-email-signature';
+
+  /// App general settings, including delivery mail send flag.
+  static const String getGeneralSetting = 'get-general-setting';
+
   /// Memo issue summary / list (legacy).
   static const String getMemoIssueSummaryDetail = 'get-memo-issue-summary-detail';
 
@@ -36,6 +42,7 @@ class ApiConstants {
   static const String getAdminMemoIssueSummary = 'get-memo-issue-summary';
   static const String getAdminMemoIssueDetail = 'get-memo-issue-detail';
   static const String getAdminSalesInvoiceSummary = 'get-sales-invoice-summary';
+  static const String getAdminSalesInvoiceDetail = 'get-sales-invoice-detail';
   static const String getAdminHoldSummary = 'get-hold-summary';
   static const String getHoldDetail = 'get-hold-detail';
   static const String stockSearchGetData = 'stock-search-getdata';
@@ -55,6 +62,16 @@ class ApiConstants {
   static const String getRoughSalesInvoiceDetail = 'get-rough-sales-invoice-detail';
   static const String getJewellerySalesInvoiceDetail = 'get-jewellery-sales-invoice-detail';
   static const String getDashboardStock = 'get-dashboard-stock';
+
+  static const String getJewelleryMemoIssueDelivery = 'get-Jewellery-Memo-Issue-Delivery';
+  static const String getMixMemoIssueDelivery = 'get-Mix-Memo-Issue-Delivery';
+  static const String getRoughMemoIssueDelivery = 'get-Rough-Memo-Issue-Delivery';
+
+  static const String getJewelleryInvoiceDelivery = 'get-Jewellery-Invoice-Delivery';
+  static const String getMixInvoiceDelivery = 'get-Mix-Invoice-Delivery';
+  static const String getRoughInvoiceDelivery = 'get-Rough-Invoice-Delivery';
+
+  // static const String
 
   /// Stock search filters ka live total count (Search button ka badge).
   static const String stockCount = 'stock-count';

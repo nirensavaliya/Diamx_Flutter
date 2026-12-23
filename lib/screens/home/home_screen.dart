@@ -19,11 +19,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => MemoProvider()),
-        ChangeNotifierProvider(create: (_) => PermissionProvider()),
-      ],
+    return ChangeNotifierProvider(
+      create: (_) => MemoProvider(),
       child: const _HomeContent(),
     );
   }
@@ -69,7 +66,7 @@ class _QuickAccessCards extends StatelessWidget {
     return Consumer<PermissionProvider>(
       builder: (context, permissions, _) {
         final cards = <Widget>[
-          if (permissions.canViewMemoDelivery)
+          if (permissions.canAccessMemoDeliveryScreen)
             _FeatureCard(
               title: 'Memo Delivery',
               description: 'Create, review and share diamond memos',
@@ -77,7 +74,7 @@ class _QuickAccessCards extends StatelessWidget {
               color: AppColors.primary,
               onTap: () => Navigator.pushNamed(context, AppRoutes.memo),
             ),
-          if (permissions.canViewSaleDelivery)
+          if (permissions.canAccessSaleDeliveryScreen)
             _FeatureCard(
               title: 'Invoice Delivery',
               description: 'Track and manage all your invoices',
@@ -86,7 +83,7 @@ class _QuickAccessCards extends StatelessWidget {
               onTap: () =>
                   Navigator.pushNamed(context, AppRoutes.invoiceList),
             ),
-          if (permissions.canViewMemoOfficeDelivery)
+          if (permissions.canAccessMemoOfficeDeliveryScreen)
             _FeatureCard(
               title: 'Memo Office Delivery',
               description: 'Handle office memo deliveries',
@@ -97,7 +94,7 @@ class _QuickAccessCards extends StatelessWidget {
                 AppRoutes.memoOfficeDelivery,
               ),
             ),
-          if (permissions.canViewSaleOfficeDelivery)
+          if (permissions.canAccessSaleOfficeDeliveryScreen)
             _FeatureCard(
               title: 'Invoice Office Delivery',
               description: 'Handle office invoice deliveries',

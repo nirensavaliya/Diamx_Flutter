@@ -4,6 +4,7 @@ import 'package:diamax_flutter/providers/rough_transaction_provider.dart';
 import 'package:diamax_flutter/screens/admin/rough-memo/rough_sale_invoice_detail_screen.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
+import 'package:diamax_flutter/utills/app_permissions.dart';
 import 'package:diamax_flutter/widgets/app_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,16 @@ import '../dashboard/CommonScaffold.dart';
 import 'rough_memo_detail_screen.dart';
 
 class RoughTransactionsScreen extends StatefulWidget {
-  const RoughTransactionsScreen({super.key});
+  final bool embedded;
+  final String searchQuery;
+  final ValueChanged<int>? onTabChanged;
+
+  const RoughTransactionsScreen({
+    super.key,
+    this.embedded = false,
+    this.searchQuery = '',
+    this.onTabChanged,
+  });
 
   @override
   State<RoughTransactionsScreen> createState() =>
@@ -22,7 +32,14 @@ class RoughTransactionsScreen extends StatefulWidget {
 
 class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
   int selectedTab = 0;
-  static const List<String> _tabs = ['Memo', 'Sale'];
+  // Legacy: static const List<String> _tabs = ['Memo', 'Sale'];
+  List<TxnTab> get _tabs => AppPermissions.roughTabs;
+
+  String get _activeTabId {
+    final tabs = _tabs;
+    if (tabs.isEmpty) return '';
+    return tabs[selectedTab.clamp(0, tabs.length - 1)].id;
+  }
 
   static const Color _dueColor = Color(0xFFE58A32);
 
@@ -30,73 +47,126 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
   Color get _textSecondary => AppColors.textSecondary;
   Color get _borderColor => AppColors.secondary.withValues(alpha: 0.85);
 
+  bool _matchesSearch(String party, String no) {
+    final q = widget.searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return party.toLowerCase().contains(q) || no.toLowerCase().contains(q);
+  }
+
+  void _loadTab(String tabId, {bool forceRefresh = false}) {
+    final p = context.read<RoughTransactionProvider>();
+    if (tabId == AppPermissions.tabMemo) {
+      p.loadMemoSummary(forceRefresh: forceRefresh);
+    } else if (tabId == AppPermissions.tabSale) {
+      p.loadSaleSummary(forceRefresh: forceRefresh);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<RoughTransactionProvider>().loadMemoSummary();
+      if (!mounted) return;
+      final tabs = _tabs;
+      if (tabs.isEmpty) return;
+      _loadTab(tabs.first.id, forceRefresh: true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<RoughTransactionProvider>();
-    final isMemoTab = selectedTab == 0;
-    final isSaleTab = selectedTab == 1;
+    final content = _buildContent(context);
+    if (widget.embedded) return content;
 
-    return CommonScaffold(
-      title: 'Rough Transactions',
-      showBack: true,
-      onBackTap: () => Navigator.pop(context),
-      body: Stack(
-        children: [
-          Container(
-            color: AppColors.background,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                  child: _buildTabs(),
-                ),
-                if (isMemoTab)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-                    child: _buildSummary(
-                      title: 'Total Memo Amount',
-                      totalAmount:
-                      '\$${provider.memoTotalAmount.toStringAsFixed(2)}',
-                      countLabel: '${provider.memoList.length} Memos',
-                      subLabel:
-                      '${provider.memoTotalCarat.toStringAsFixed(2)} ct total',
-                    ),
-                  )
-                else if (isSaleTab)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-                    child: _buildSummary(
-                      title: 'Total Sale Amount',
-                      totalAmount:
-                      '\$${provider.saleTotalAmount.toStringAsFixed(2)}',
-                      countLabel: '${provider.saleList.length} Sales',
-                      subLabel:
-                      '${provider.saleTotalCarat.toStringAsFixed(2)} ct total',
-                      // extraLabel: provider.saleTotalOutstanding > 0
-                      //     ? 'Due: \$${provider.saleTotalOutstanding.toStringAsFixed(2)}'
-                      //     : null,
-                    ),
-                  ),
-                Expanded(
-                  child: isMemoTab
-                      ? _buildMemoList(provider)
-                      : _buildSaleList(provider),
-                ),
-              ],
-            ),
+    final provider = context.watch<RoughTransactionProvider>();
+    final activeTabId = _activeTabId;
+    String? loaderMessage;
+    if (activeTabId == AppPermissions.tabMemo && provider.isMemoLoading) {
+      loaderMessage = 'Loading memos...';
+    } else if (activeTabId == AppPermissions.tabSale &&
+        provider.isSaleLoading) {
+      loaderMessage = 'Loading sales...';
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CommonScaffold(
+          title: 'Rough Transactions',
+          showBack: true,
+          onBackTap: () => Navigator.pop(context),
+          body: content,
+        ),
+        if (loaderMessage != null) FullScreenLoader(message: loaderMessage),
+      ],
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    final provider = context.watch<RoughTransactionProvider>();
+    final tabs = _tabs;
+    final activeTabId = _activeTabId;
+    final isMemoTab = activeTabId == AppPermissions.tabMemo;
+    final isSaleTab = activeTabId == AppPermissions.tabSale;
+
+    if (tabs.isEmpty) {
+      return Center(
+        child: Text(
+          'No rough transaction tabs enabled',
+          style: TextStyle(
+            fontFamily: FontFamily.montserratMedium,
+            fontSize: 13,
+            color: _textSecondary,
           ),
-          if (isMemoTab && provider.isMemoLoading)
-            const FullScreenLoader(message: 'Loading memos...'),
-          if (isSaleTab && provider.isSaleLoading)
-            const FullScreenLoader(message: 'Loading sales...'),
+        ),
+      );
+    }
+
+    return Container(
+      color: AppColors.background,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              widget.embedded ? 8 : 14,
+              20,
+              6,
+            ),
+            child: _buildTabs(),
+          ),
+          if (isMemoTab)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: _buildSummary(
+                title: 'Total Memo Amount',
+                totalAmount:
+                    '\$${provider.memoTotalAmount.toStringAsFixed(2)}',
+                countLabel: '${provider.memoList.length} Memos',
+                subLabel:
+                    '${provider.memoTotalCarat.toStringAsFixed(2)} ct total',
+              ),
+            )
+          else if (isSaleTab)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: _buildSummary(
+                title: 'Total Sale Amount',
+                totalAmount:
+                    '\$${provider.saleTotalAmount.toStringAsFixed(2)}',
+                countLabel: '${provider.saleList.length} Sales',
+                subLabel:
+                    '${provider.saleTotalCarat.toStringAsFixed(2)} ct total',
+                // extraLabel: provider.saleTotalOutstanding > 0
+                //     ? 'Due: \$${provider.saleTotalOutstanding.toStringAsFixed(2)}'
+                //     : null,
+              ),
+            ),
+          Expanded(
+            child: isMemoTab
+                ? _buildMemoList(provider)
+                : _buildSaleList(provider),
+          ),
         ],
       ),
     );
@@ -104,6 +174,10 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
 
   // ---------- Tabs ----------
   Widget _buildTabs() {
+    final tabs = _tabs;
+    if (tabs.isEmpty) return const SizedBox.shrink();
+    final safeIndex = selectedTab.clamp(0, tabs.length - 1);
+
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -113,7 +187,7 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final segmentWidth = constraints.maxWidth / _tabs.length;
+          final segmentWidth = constraints.maxWidth / tabs.length;
           return SizedBox(
             height: 42,
             child: Stack(
@@ -121,7 +195,7 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
                 AnimatedPositioned(
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOutCubic,
-                  left: selectedTab * segmentWidth,
+                  left: safeIndex * segmentWidth,
                   top: 0,
                   bottom: 0,
                   width: segmentWidth,
@@ -134,20 +208,17 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
                   ),
                 ),
                 Row(
-                  children: List.generate(_tabs.length, (i) {
-                    final selected = selectedTab == i;
+                  children: List.generate(tabs.length, (i) {
+                    final selected = safeIndex == i;
+                    final tab = tabs[i];
                     return Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
                           if (selectedTab == i) return;
                           setState(() => selectedTab = i);
-                          final p = context.read<RoughTransactionProvider>();
-                          if (i == 0) {
-                            p.loadMemoSummary(forceRefresh: true);
-                          } else if (i == 1) {
-                            p.loadSaleSummary(forceRefresh: true);
-                          }
+                          widget.onTabChanged?.call(i);
+                          _loadTab(tab.id, forceRefresh: true);
                         },
                         child: Center(
                           child: AnimatedDefaultTextStyle(
@@ -161,7 +232,7 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
                                   ? AppColors.primary
                                   : _textSecondary,
                             ),
-                            child: Text(_tabs[i]),
+                            child: Text(tab.label),
                           ),
                         ),
                       ),
@@ -260,7 +331,9 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
 
     if (provider.memoError != null) return _buildError(provider.memoError!);
 
-    final list = provider.memoList;
+    final list = provider.memoList
+        .where((m) => _matchesSearch(m.partyName, m.memoNo))
+        .toList();
     if (list.isEmpty) return _buildEmpty('No rough memos found');
 
     return RefreshIndicator(
@@ -347,7 +420,9 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
 
     if (provider.saleError != null) return _buildError(provider.saleError!);
 
-    final list = provider.saleList;
+    final list = provider.saleList
+        .where((s) => _matchesSearch(s.partyName, s.saleInvoiceNo))
+        .toList();
     if (list.isEmpty) return _buildEmpty('No rough sales found');
 
     return RefreshIndicator(

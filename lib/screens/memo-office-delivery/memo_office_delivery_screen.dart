@@ -1,19 +1,28 @@
+import 'package:diamax_flutter/widgets/transaction_module_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/memo.dart';
+import '../../providers/general_setting_provider.dart';
 import '../../providers/memo_office_delivery_print_provider.dart';
 import '../../providers/memo_office_delivery_provider.dart';
+import '../../providers/permission_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_images.dart';
+import '../../utills/app_permissions.dart';
 import '../../utills/app_toast.dart';
+import '../../utills/send_email_signature.dart';
 import '../../widgets/app_list_shimmer.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/app_pdf_preview_dialog.dart';
 import '../../widgets/delivery_info_dialog.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/searchable_party_picker.dart';
+import 'jewellery_memo_office_delivery_detail_screen.dart';
+import 'mix_memo_office_delivery_detail_screen.dart';
+import 'rough_memo_office_delivery_detail_screen.dart';
 
 class MemoOfficeDeliveryScreen extends StatefulWidget {
   const MemoOfficeDeliveryScreen({super.key});
@@ -24,6 +33,38 @@ class MemoOfficeDeliveryScreen extends StatefulWidget {
 
 class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
   String? _downloadingMemoId;
+  int _selectedCategory = 0;
+  bool _didSyncModule = false;
+
+  List<TransactionModuleInfo> _modulesFor(PermissionProvider permissions) =>
+      TransactionModuleTabs.forMemoOfficeDelivery(permissions);
+
+  void _syncActiveModule(List<TransactionModuleInfo> modules) {
+    if (modules.isEmpty || !mounted) return;
+    final provider = context.read<MemoOfficeDeliveryProvider>();
+    final idx = modules.indexWhere((m) => m.id == provider.activeModule);
+    if (idx < 0) {
+      setState(() => _selectedCategory = 0);
+      provider.setActiveModule(modules.first.id);
+      return;
+    }
+    if (_selectedCategory != idx) {
+      setState(() => _selectedCategory = idx);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didSyncModule) return;
+    _didSyncModule = true;
+    context.read<GeneralSettingProvider>().load();
+    final modules = _modulesFor(context.read<PermissionProvider>());
+    if (modules.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncActiveModule(modules);
+    });
+  }
 
   bool _isDelivered(Memo memo) {
     final raw = memo.memoStatusRaw.trim().toUpperCase();
@@ -115,9 +156,42 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
     }
   }
 
+  String? _listLoaderMessage(MemoOfficeDeliveryProvider provider) {
+    if (_downloadingMemoId != null) return 'Downloading PDF...';
+    if (provider.isPartiesLoading) return 'Loading parties...';
+    if (provider.isLoadingMore) return null;
+    if (provider.isJewellery && provider.isJewelleryLoading) {
+      return 'Loading jewellery memos...';
+    }
+    if (provider.isMix && provider.isMixLoading) {
+      return 'Loading mix memos...';
+    }
+    if (provider.isRough && provider.isRoughLoading) {
+      return 'Loading rough memos...';
+    }
+    if (!provider.isJewellery &&
+        !provider.isMix &&
+        !provider.isRough &&
+        provider.isMemosLoading) {
+      return 'Loading memos...';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final permissions = context.watch<PermissionProvider>();
+    final modules = _modulesFor(permissions);
+    final provider = context.watch<MemoOfficeDeliveryProvider>();
+    final loaderMessage = _listLoaderMessage(provider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncActiveModule(modules);
+    });
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         toolbarHeight: 96,
@@ -213,261 +287,615 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
           ],
         ),
       ),
-      body: Consumer<MemoOfficeDeliveryProvider>(
-        builder: (context, provider, child) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  if (notification is! ScrollUpdateNotification) {
-                    return false;
-                  }
-                  if (!provider.hasMore ||
-                      provider.isLoadingMore ||
-                      provider.isMemosLoading) {
-                    return false;
-                  }
-                  final metrics = notification.metrics;
-                  if (metrics.maxScrollExtent <= 0) return false;
-                  if (metrics.pixels < metrics.maxScrollExtent - 240) {
-                    return false;
-                  }
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!context.mounted) return;
-                    final p = context.read<MemoOfficeDeliveryProvider>();
-                    if (p.hasMore && !p.isLoadingMore && !p.isMemosLoading) {
-                      p.loadMoreMemos();
-                    }
-                  });
-                  return false;
+      body: Column(
+        children: [
+          if (modules.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TransactionModuleTabs(
+                modules: modules,
+                selectedIndex:
+                    _selectedCategory.clamp(0, modules.length - 1),
+                onSelected: (index) {
+                  setState(() => _selectedCategory = index);
+                  context
+                      .read<MemoOfficeDeliveryProvider>()
+                      .setActiveModule(modules[index].id);
                 },
-                child: RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: () =>
-                      context.read<MemoOfficeDeliveryProvider>().loadMemos(
-                            reset: true,
-                            silent: true,
+              ),
+            ),
+          Expanded(
+            child: Consumer<MemoOfficeDeliveryProvider>(
+              builder: (context, provider, child) {
+                final isJewellery = provider.isJewellery;
+                final isMix = provider.isMix;
+                final isRough = provider.isRough;
+                final recordCount = isJewellery
+                    ? provider.jewelleryMemos.length
+                    : isMix
+                        ? provider.mixMemos.length
+                        : isRough
+                            ? provider.roughMemos.length
+                            : provider.memos.length;
+                final listTitle = isJewellery
+                    ? 'Jewellery Memos'
+                    : isMix
+                        ? 'Mix Memos'
+                        : isRough
+                            ? 'Rough Memos'
+                            : 'All Memos';
+
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification is! ScrollUpdateNotification) {
+                          return false;
+                        }
+                        if (!provider.hasMore ||
+                            provider.isLoadingMore ||
+                            provider.isListLoading) {
+                          return false;
+                        }
+                        final metrics = notification.metrics;
+                        if (metrics.maxScrollExtent <= 0) return false;
+                        if (metrics.pixels < metrics.maxScrollExtent - 240) {
+                          return false;
+                        }
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!context.mounted) return;
+                          final p =
+                              context.read<MemoOfficeDeliveryProvider>();
+                          if (p.hasMore &&
+                              !p.isLoadingMore &&
+                              !p.isListLoading) {
+                            p.loadMoreActive();
+                          }
+                        });
+                        return false;
+                      },
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () => context
+                            .read<MemoOfficeDeliveryProvider>()
+                            .refreshActiveList(silent: true),
+                        child: CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
                           ),
-                  child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      _SummarySection(provider: provider),
-                      const SizedBox(height: 20),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _DeliveredStatusDropdown(provider: provider),
-                          ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            width: 150,
-                            child: SearchablePartyPicker(
-                              parties: provider.parties,
-                              selectedParty: provider.selectedParty,
-                              isLoading: provider.isPartiesLoading,
-                              errorText: provider.partiesError,
-                              hintText: 'Party',
-                              onChanged: provider.selectParty,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(17),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primaryDark.withValues(
-                                alpha: 0.07,
+                          slivers: [
+                            SliverPadding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                              sliver: SliverToBoxAdapter(
+                                child: Column(
+                                  children: [
+                                    _SummarySection(provider: provider),
+                                    const SizedBox(height: 20),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: _DeliveredStatusDropdown(
+                                            provider: provider,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        SizedBox(
+                                          width: 150,
+                                          child: SearchablePartyPicker(
+                                            parties: provider.parties,
+                                            selectedParty:
+                                                provider.selectedParty,
+                                            isLoading:
+                                                provider.isPartiesLoading,
+                                            errorText: provider.partiesError,
+                                            hintText: 'Party',
+                                            onChanged: provider.selectParty,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadius.circular(17),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.primaryDark
+                                                .withValues(alpha: 0.07),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 7),
+                                          ),
+                                        ],
+                                      ),
+                                      child: TextField(
+                                        controller: provider.searchController,
+                                        style: TextStyle(
+                                          fontFamily:
+                                              FontFamily.montserratMedium,
+                                          color: AppColors.textPrimary,
+                                          fontSize: 13,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: isJewellery
+                                              ? 'Search jewellery memo'
+                                              : isMix
+                                                  ? 'Search mix memo'
+                                                  : isRough
+                                                      ? 'Search rough memo'
+                                                      : 'Search memo by name or number',
+                                          hintStyle: TextStyle(
+                                            fontFamily:
+                                                FontFamily.montserratRegular,
+                                            color: AppColors.textSecondary,
+                                            fontSize: 11.5,
+                                          ),
+                                          prefixIcon: Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary
+                                                    .withValues(alpha: 0.09),
+                                                borderRadius:
+                                                    BorderRadius.circular(11),
+                                              ),
+                                              child: const Icon(
+                                                Icons.search_rounded,
+                                                color: AppColors.primary,
+                                                size: 19,
+                                              ),
+                                            ),
+                                          ),
+                                          filled: true,
+                                          fillColor: AppColors.surface,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            vertical: 16,
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(17),
+                                            borderSide: BorderSide(
+                                              color: AppColors.secondary
+                                                  .withValues(alpha: 0.8),
+                                            ),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(17),
+                                            borderSide: const BorderSide(
+                                              color: AppColors.primary,
+                                              width: 1.4,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            listTitle,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  FontFamily.montserratBold,
+                                              color: AppColors.textPrimary,
+                                              fontSize: 18,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 11,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.09),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '$recordCount RECORDS',
+                                            style: TextStyle(
+                                              fontFamily: FontFamily
+                                                  .montserratSemiBold,
+                                              color: AppColors.primary,
+                                              fontSize: 8.5,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                              blurRadius: 16,
-                              offset: const Offset(0, 7),
                             ),
+                            if (isRough) ...[
+                              if (provider.isRoughLoading &&
+                                  !provider.isLoadingMore)
+                                const AppListCardShimmer()
+                              else if (provider.roughMemos.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: Text(
+                                      provider.roughError ??
+                                          'No matching rough memos found',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily:
+                                            FontFamily.montserratMedium,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    24,
+                                  ),
+                                  sliver: SliverList.separated(
+                                    itemCount: provider.roughMemos.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 14),
+                                    itemBuilder: (context, index) {
+                                      final memo =
+                                          provider.roughMemos[index];
+                                      return _MemoCard(
+                                        memo: memo,
+                                        isMixRough: true,
+                                        transactionType:
+                                            deliveryEmailTransactionType(
+                                          moduleId: AppPermissions.moduleRough,
+                                          isMemo: true,
+                                        ),
+                                        isDelivered: _isDelivered(memo),
+                                        isDownloading:
+                                            _downloadingMemoId == memo.id,
+                                        onDownload: () =>
+                                            _downloadDeliveredPdf(memo),
+                                        onTap: () async {
+                                          await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ChangeNotifierProvider
+                                                      .value(
+                                                value: context.read<
+                                                    MemoOfficeDeliveryProvider>(),
+                                                child:
+                                                    RoughMemoOfficeDeliveryDetailScreen(
+                                                  memoNo: memo.id,
+                                                  memo: memo,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                          if (!context.mounted) return;
+                                          await context
+                                              .read<
+                                                  MemoOfficeDeliveryProvider>()
+                                              .loadRough(silent: true);
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+                                if (provider.isLoadingMore)
+                                  const SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding:
+                                          EdgeInsets.fromLTRB(16, 0, 16, 28),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ] else if (isMix) ...[
+                              if (provider.isMixLoading &&
+                                  !provider.isLoadingMore)
+                                const AppListCardShimmer()
+                              else if (provider.mixMemos.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: Text(
+                                      provider.mixError ??
+                                          'No matching mix memos found',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily:
+                                            FontFamily.montserratMedium,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    24,
+                                  ),
+                                  sliver: SliverList.separated(
+                                    itemCount: provider.mixMemos.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 14),
+                                    itemBuilder: (context, index) {
+                                      final memo = provider.mixMemos[index];
+                                      return _MemoCard(
+                                        memo: memo,
+                                        isMixRough: true,
+                                        transactionType:
+                                            deliveryEmailTransactionType(
+                                          moduleId: AppPermissions.moduleMix,
+                                          isMemo: true,
+                                        ),
+                                        isDelivered: _isDelivered(memo),
+                                        isDownloading:
+                                            _downloadingMemoId == memo.id,
+                                        onDownload: () =>
+                                            _downloadDeliveredPdf(memo),
+                                        onTap: () async {
+                                          await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ChangeNotifierProvider
+                                                      .value(
+                                                value: context.read<
+                                                    MemoOfficeDeliveryProvider>(),
+                                                child:
+                                                    MixMemoOfficeDeliveryDetailScreen(
+                                                  memoNo: memo.id,
+                                                  memo: memo,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                          if (!context.mounted) return;
+                                          await context
+                                              .read<
+                                                  MemoOfficeDeliveryProvider>()
+                                              .loadMix(silent: true);
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+                                if (provider.isLoadingMore)
+                                  const SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding:
+                                          EdgeInsets.fromLTRB(16, 0, 16, 28),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ] else if (isJewellery) ...[
+                              if (provider.isJewelleryLoading &&
+                                  !provider.isLoadingMore)
+                                const AppListCardShimmer()
+                              else if (provider.jewelleryMemos.isEmpty)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Center(
+                                    child: Text(
+                                      provider.jewelleryError ??
+                                          'No matching jewellery memos found',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily:
+                                            FontFamily.montserratMedium,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    0,
+                                    16,
+                                    24,
+                                  ),
+                                  sliver: SliverList.separated(
+                                    itemCount:
+                                        provider.jewelleryMemos.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 14),
+                                    itemBuilder: (context, index) {
+                                      final memo =
+                                          provider.jewelleryMemos[index];
+                                      return _MemoCard(
+                                        memo: memo,
+                                        isJewellery: true,
+                                        transactionType:
+                                            deliveryEmailTransactionType(
+                                          moduleId:
+                                              AppPermissions.moduleJewellery,
+                                          isMemo: true,
+                                        ),
+                                        isDelivered: _isDelivered(memo),
+                                        isDownloading:
+                                            _downloadingMemoId == memo.id,
+                                        onDownload: () =>
+                                            _downloadDeliveredPdf(memo),
+                                        onTap: () async {
+                                          await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ChangeNotifierProvider
+                                                      .value(
+                                                value: context.read<
+                                                    MemoOfficeDeliveryProvider>(),
+                                                child:
+                                                    JewelleryMemoOfficeDeliveryDetailScreen(
+                                                  memoNo: memo.id,
+                                                  memo: memo,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                          if (!context.mounted) return;
+                                          await context
+                                              .read<
+                                                  MemoOfficeDeliveryProvider>()
+                                              .loadJewellery(silent: true);
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+                                if (provider.isLoadingMore)
+                                  const SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding:
+                                          EdgeInsets.fromLTRB(16, 0, 16, 28),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 28,
+                                          height: 28,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ] else if (provider.isMemosLoading &&
+                                !provider.isLoadingMore)
+                              const AppListCardShimmer()
+                            else if (provider.memos.isEmpty)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Text(
+                                    provider.memosError ??
+                                        'No matching memos found',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily:
+                                          FontFamily.montserratMedium,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else ...[
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  24,
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: provider.memos.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 14),
+                                  itemBuilder: (context, index) {
+                                    final memo = provider.memos[index];
+                                    return _MemoCard(
+                                      memo: memo,
+                                      transactionType:
+                                          deliveryEmailTransactionType(
+                                        moduleId: AppPermissions.moduleStock,
+                                        isMemo: true,
+                                      ),
+                                      isDelivered: _isDelivered(memo),
+                                      isDownloading:
+                                          _downloadingMemoId == memo.id,
+                                      onDownload: () =>
+                                          _downloadDeliveredPdf(memo),
+                                      onTap: () async {
+                                        final result =
+                                            await Navigator.pushNamed(
+                                          context,
+                                          AppRoutes
+                                              .memoOfficeDeliveryDetail,
+                                          arguments: {
+                                            'memo': memo,
+                                            'deliveredStatus': provider
+                                                .selectedDeliveredStatus,
+                                          },
+                                        );
+                                        if (!context.mounted) return;
+                                        if (result == true) {
+                                          await context
+                                              .read<
+                                                  MemoOfficeDeliveryProvider>()
+                                              .loadMemos(
+                                                reset: true,
+                                                silent: true,
+                                              );
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                              if (provider.isLoadingMore)
+                                const SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding:
+                                        EdgeInsets.fromLTRB(16, 0, 16, 28),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ],
                         ),
-                        child: TextField(
-                          controller: provider.searchController,
-                          style: TextStyle(
-                            fontFamily: FontFamily.montserratMedium,
-                            color: AppColors.textPrimary,
-                            fontSize: 13,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Search memo by name or number',
-                            hintStyle: TextStyle(
-                              fontFamily: FontFamily.montserratRegular,
-                              color: AppColors.textSecondary,
-                              fontSize: 11.5,
-                            ),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: const Icon(
-                                  Icons.search_rounded,
-                                  color: AppColors.primary,
-                                  size: 19,
-                                ),
-                              ),
-                            ),
-                            filled: true,
-                            fillColor: AppColors.surface,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 16,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(17),
-                              borderSide: BorderSide(
-                                color: AppColors.secondary.withValues(
-                                  alpha: 0.8,
-                                ),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(17),
-                              borderSide: const BorderSide(
-                                color: AppColors.primary,
-                                width: 1.4,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'All Memos',
-                              style: TextStyle(
-                                fontFamily: FontFamily.montserratBold,
-                                color: AppColors.textPrimary,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.09),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              '${provider.memos.length} RECORDS',
-                              style: TextStyle(
-                                fontFamily: FontFamily.montserratSemiBold,
-                                color: AppColors.primary,
-                                fontSize: 8.5,
-                                letterSpacing: 0.7,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (provider.isMemosLoading && !provider.isLoadingMore)
-                const AppListCardShimmer()
-              else if (provider.memos.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Text(
-                      provider.memosError ?? 'No matching memos found',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: FontFamily.montserratMedium,
-                        color: AppColors.textSecondary,
                       ),
                     ),
-                  ),
-                )
-              else ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  sliver: SliverList.separated(
-                    itemCount: provider.memos.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 14),
-                    itemBuilder: (context, index) {
-                      final memo = provider.memos[index];
-                      return _MemoCard(
-                        memo: memo,
-                        isDelivered: _isDelivered(memo),
-                        isDownloading: _downloadingMemoId == memo.id,
-                        onDownload: () => _downloadDeliveredPdf(memo),
-                        onTap: () async {
-                          final result = await Navigator.pushNamed(
-                            context,
-                            AppRoutes.memoOfficeDeliveryDetail,
-                            arguments: {
-                              'memo': memo,
-                              'deliveredStatus':
-                                  provider.selectedDeliveredStatus,
-                            },
-                          );
-                          if (!context.mounted) return;
-                          if (result == true) {
-                            await context
-                                .read<MemoOfficeDeliveryProvider>()
-                                .loadMemos(reset: true, silent: true);
-                          }
-                        },
-                      );
-                    },
-                  ),
-                ),
-                if (provider.isLoadingMore)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(16, 0, 16, 28),
-                      child: Center(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ],
+                  ],
+                );
+              },
+            ),
           ),
-                ),
-              ),
-              if (provider.isPartiesLoading)
-                const FullScreenLoader(message: 'Loading parties...'),
-              if (provider.isMemosLoading &&
-                  !provider.isLoadingMore &&
-                  !provider.isPartiesLoading)
-                const FullScreenLoader(message: 'Loading memos...'),
-              if (_downloadingMemoId != null)
-                const FullScreenLoader(message: 'Downloading PDF...'),
-            ],
-          );
-        },
+        ],
       ),
+        ),
+        if (loaderMessage != null) FullScreenLoader(message: loaderMessage),
+      ],
     );
   }
 }
@@ -543,7 +971,7 @@ class _DeliveredStatusDropdown extends StatelessWidget {
               ),
             )
             .toList(),
-        onChanged: provider.isMemosLoading
+        onChanged: provider.isListLoading
             ? null
             : (status) {
                 if (status == null) return;
@@ -561,22 +989,106 @@ class _SummarySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (provider.isJewellery) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Count',
+                  value: provider.summaryCount.toString(),
+                  color: AppColors.accentDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Amt',
+                  value: _formatNumber(provider.summaryAmt),
+                  color: AppColors.success,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Metal Weight',
+                  value: _formatNumber(provider.summaryMetalWeight),
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Stone Weight',
+                  value: _formatNumber(provider.summaryStoneWeight),
+                  color: AppColors.accent,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    if (provider.isMix || provider.isRough) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Count',
+                  value: provider.summaryCount.toString(),
+                  color: AppColors.accentDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total CTC',
+                  value: _formatNumber(provider.summaryCts),
+                  color: AppColors.accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Amt',
+                  value: _formatNumber(provider.summaryAmt),
+                  color: AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Price Per Cts',
+                  value: _formatNumber(provider.summaryPricePerCts),
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Row(
           children: [
-            // Expanded(
-            //   child: _SummaryChip(
-            //     label: 'Pcs',
-            //     value: _formatNumber(provider.totalPcs),
-            //     color: AppColors.primary,
-            //   ),
-            // ),
-            // const SizedBox(width: 8),
             Expanded(
               child: _SummaryChip(
                 label: 'Count',
-                value: provider.totalCount.toString(),
+                value: provider.summaryCount.toString(),
                 color: AppColors.accentDark,
               ),
             ),
@@ -584,7 +1096,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'AvgRate',
-                value: _formatNumber(provider.totalRate),
+                value: _formatNumber(provider.summaryAvgRate),
                 color: AppColors.success,
               ),
             ),
@@ -596,7 +1108,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'Total Amt',
-                value: _formatNumber(provider.totalAmt),
+                value: _formatNumber(provider.summaryAmt),
                 color: AppColors.primaryDark,
               ),
             ),
@@ -604,7 +1116,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'Total CTC',
-                value: _formatNumber(provider.totalCts),
+                value: _formatNumber(provider.summaryCts),
                 color: AppColors.accent,
               ),
             ),
@@ -681,13 +1193,19 @@ class _SummaryChip extends StatelessWidget {
 class _MemoCard extends StatelessWidget {
   const _MemoCard({
     required this.memo,
+    required this.transactionType,
     required this.onTap,
     required this.isDelivered,
     required this.isDownloading,
     required this.onDownload,
+    this.isJewellery = false,
+    this.isMixRough = false,
   });
 
   final Memo memo;
+  final bool isJewellery;
+  final bool isMixRough;
+  final String transactionType;
   final VoidCallback onTap;
   final bool isDelivered;
   final bool isDownloading;
@@ -703,6 +1221,8 @@ class _MemoCard extends StatelessWidget {
     final finalAmt = memo.dollarPrice != 0
         ? memo.dollarPrice
         : (memo.total != 0 ? memo.total : memo.pendingAmount);
+    final showMail = isDelivered &&
+        context.watch<GeneralSettingProvider>().isDiamxAppMailSend;
 
     return Material(
       color: AppColors.surface,
@@ -840,36 +1360,26 @@ class _MemoCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Material(
-                            color: AppColors.primary.withValues(alpha: 0.1),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => DeliveryInfoDialog.showForMemo(
-                                context: context,
-                                title: 'Delivery Info · ${memo.id}',
-                                billingCompanyName: memo.billingCompanyName,
-                                billingName: memo.billingName,
-                                billingAddress: memo.billingAddress,
-                                shippingCompanyName: memo.shippingCompanyName,
-                                shippingAddress: memo.shippingAddress,
-                                cityName: memo.cityName,
-                                stateName: memo.stateName,
-                                deliverBy: memo.deliverBy,
-                                deliverAssignBy: memo.deliverAssignBy,
-                                deliverDate: memo.deliverDate,
-                                deliveredDate: memo.deliveredDate,
-                                mailTelephoneNo: memo.mailTelephoneNo,
-                                shipTelephoneNo: memo.shipTelephoneNo,
-                              ),
-                              child: const Padding(
-                                padding: EdgeInsets.all(6),
-                                child: Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 16,
-                                  color: AppColors.primary,
-                                ),
-                              ),
+                          DeliveryInfoMailActions(
+                            transactionId: memo.memoId,
+                            transactionType: transactionType,
+                            showMail: showMail,
+                            onInfoTap: () => DeliveryInfoDialog.showForMemo(
+                              context: context,
+                              title: 'Delivery Info · ${memo.id}',
+                              billingCompanyName: memo.billingCompanyName,
+                              billingName: memo.billingName,
+                              billingAddress: memo.billingAddress,
+                              shippingCompanyName: memo.shippingCompanyName,
+                              shippingAddress: memo.shippingAddress,
+                              cityName: memo.cityName,
+                              stateName: memo.stateName,
+                              deliverBy: memo.deliverBy,
+                              deliverAssignBy: memo.deliverAssignBy,
+                              deliverDate: memo.deliverDate,
+                              deliveredDate: memo.deliveredDate,
+                              mailTelephoneNo: memo.mailTelephoneNo,
+                              shipTelephoneNo: memo.shipTelephoneNo,
                             ),
                           ),
                         ],
@@ -882,6 +1392,59 @@ class _MemoCard extends StatelessWidget {
                       const SizedBox(height: 13),
                       Row(
                         children: [
+                          if (isJewellery) ...[
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'Total Pcs',
+                                value: pcsValue,
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'Total Metal Weight',
+                                value: memo.totalMetalWeight.toStringAsFixed(2),
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'Total Stone Weight',
+                                value: memo.totalCarat.toStringAsFixed(3),
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'Final Amt',
+                                value: _money(finalAmt, memo.currencyName),
+                                highlight: true,
+                              ),
+                            ),
+                          ] else if (isMixRough) ...[
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'T. Pcs',
+                                value: pcsValue,
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'T. CTC',
+                                value: memo.totalCarat.toStringAsFixed(3),
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'Price/CTC',
+                                value: _formatNumber(memo.ppc),
+                              ),
+                            ),
+                            Expanded(
+                              child: _PriceColumn(
+                                label: 'T. Amt',
+                                value: _money(finalAmt, memo.currencyName),
+                                highlight: true,
+                              ),
+                            ),
+                          ] else ...[
                           Expanded(
                             child: _PriceColumn(
                               label: 'TotalCts',
@@ -907,6 +1470,7 @@ class _MemoCard extends StatelessWidget {
                               highlight: true,
                             ),
                           ),
+                          ],
                           if (isDelivered) ...[
                             Material(
                               color: AppColors.primary.withValues(alpha: 0.09),
@@ -953,6 +1517,11 @@ class _MemoCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (showMail)
+                        ReceivePartyListRow(
+                          receivePartyName: memo.receivePartyName,
+                          receivePartyMobileNo: memo.receivePartyMobileNo,
+                        ),
                     ],
                   ),
                 ),
@@ -983,6 +1552,8 @@ class _PriceColumn extends StatelessWidget {
       children: [
         Text(
           label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: FontFamily.montserratRegular,
             color: AppColors.textSecondary,

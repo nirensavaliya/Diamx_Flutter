@@ -7,6 +7,7 @@ import 'package:get_storage/get_storage.dart';
 class GetStorageData {
   static String loginData = "LoginData";
   static String formPermissions = "FormPermissions";
+  static String diamxAppMailSend = "DiamxAppMailSend";
   static String userId = "userId";
   static String token = "token";
   static String isOtpVerified = "isOtpVerified";
@@ -119,6 +120,7 @@ class GetStorageData {
   static Future<void> clearLoginSession() async {
     await removeData(loginData);
     await removeData(formPermissions);
+    await removeData(diamxAppMailSend);
     await removeData(token);
     await removeData(userId);
     await removeData(currencyCode);

@@ -1,4 +1,5 @@
 import 'package:diamax_flutter/models/admin_transaction_memo_model.dart';
+import 'package:diamax_flutter/models/admin_transaction_sale_model.dart';
 import 'package:diamax_flutter/providers/admin_transaction_provider.dart';
 import 'package:diamax_flutter/utills/app_colors.dart';
 import 'package:diamax_flutter/utills/app_font.dart';
@@ -14,13 +15,14 @@ class TransactionDetailScreen extends StatefulWidget {
   final TransactionItem item;
   final AdminMemoSummary? memoSummary;
   final AdminHoldSummary? holdSummary;
-
+  final AdminSaleInvoiceSummary? saleSummary;
 
   const TransactionDetailScreen({
     super.key,
     required this.item,
     this.memoSummary,
     this.holdSummary,
+    this.saleSummary,
   });
 
   @override
@@ -32,6 +34,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   TransactionItem get item => widget.item;
   AdminMemoSummary? get memoSummary => widget.memoSummary;
   AdminHoldSummary? get holdSummary => widget.holdSummary;
+  AdminSaleInvoiceSummary? get saleSummary => widget.saleSummary;
 
   @override
   void initState() {
@@ -40,9 +43,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.read<AdminTransactionProvider>().loadMemoDetail(
-              memoId: memoSummary!.memoId,
-              memoNo: memoSummary!.memoNo,
-            );
+          memoId: memoSummary!.memoId,
+          memoNo: memoSummary!.memoNo,
+        );
       });
     }
     if (holdSummary != null) {
@@ -54,8 +57,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         );
       });
     }
+    if (saleSummary != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<AdminTransactionProvider>().loadSaleDetail(
+          invoiceId: saleSummary!.invoiceId,
+          invoiceNo: saleSummary!.invoiceNo,
+        );
+      });
+    }
   }
-
 
   String get _typeLabel {
     switch (item.type) {
@@ -101,7 +112,6 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
   }
 
-
   int get _total =>
       int.tryParse(item.amount.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
@@ -124,7 +134,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   Widget build(BuildContext context) {
     final isMemoApi = memoSummary != null;
     final isHoldApi = holdSummary != null;
-    final isApi = isMemoApi || isHoldApi;
+    final isSaleApi = saleSummary != null;
+    final isApi = isMemoApi || isHoldApi || isSaleApi;
     final provider = isApi ? context.watch<AdminTransactionProvider>() : null;
 
     // Memo
@@ -158,22 +169,82 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         ? holdStones.fold(0, (s, e) => s + e.pcs)
         : (holdSummary?.totalStone ?? 0);
 
+    // Sale
+    final saleStones =
+        provider?.saleDetailStones ?? const <AdminSaleDetailStone>[];
+    final firstSale = saleStones.isNotEmpty ? saleStones.first : null;
+    final double saleAmt = saleStones.isNotEmpty
+        ? saleStones.fold(0.0, (s, e) => s + e.saleAmt)
+        : (saleSummary?.totalAmt ?? 0.0);
+    final double saleFinalAmt = saleStones.isNotEmpty
+        ? saleStones.fold(0.0, (s, e) => s + e.finalAmt)
+        : (saleSummary?.netAmt ?? 0.0);
+    final double saleCts = saleStones.isNotEmpty
+        ? saleStones.fold(0.0, (s, e) => s + e.cts)
+        : (saleSummary?.totalCarat ?? 0.0);
+    final int salePcs = saleStones.isNotEmpty
+        ? saleStones.fold(0, (s, e) => s + e.pcs)
+        : (saleSummary?.totalPacketPcs ?? 0);
+
     String statusText = _statusLabel;
     String amountText = item.amount;
     if (isMemoApi) {
       statusText = firstStone?.status.isNotEmpty == true
           ? firstStone!.status
-          : (memoSummary!.status.isNotEmpty ? memoSummary!.status : _statusLabel);
+          : (memoSummary!.status.isNotEmpty
+          ? memoSummary!.status
+          : _statusLabel);
       amountText = '\$${totalFinalAmt.toStringAsFixed(2)}';
     } else if (isHoldApi) {
       statusText = firstHold?.status.isNotEmpty == true
           ? firstHold!.status
-          : (holdSummary!.status.isNotEmpty ? holdSummary!.status : _statusLabel);
+          : (holdSummary!.status.isNotEmpty
+          ? holdSummary!.status
+          : _statusLabel);
       amountText = '\$${holdFinalAmt.toStringAsFixed(2)}';
+    } else if (isSaleApi) {
+      statusText = firstSale?.status.isNotEmpty == true
+          ? firstSale!.status
+          : (saleSummary!.status.isNotEmpty
+          ? saleSummary!.status
+          : _statusLabel);
+      amountText = '\$${saleFinalAmt.toStringAsFixed(2)}';
     }
 
     final bool isLoading = (isMemoApi && provider!.isMemoDetailLoading) ||
-        (isHoldApi && provider!.isHoldDetailLoading);
+        (isHoldApi && provider!.isHoldDetailLoading) ||
+        (isSaleApi && provider!.isSaleDetailLoading);
+
+    // Ye rows header card ke andar dikhengi (Payment Summary hata diya)
+    final List<Widget> summaryRows = isMemoApi
+        ? [
+      _row('Total Pcs', '$totalPcs'),
+      _row('Total Carat', '${totalCts.toStringAsFixed(3)} ct'),
+      if (stones.isNotEmpty)
+        _row('Memo Amount', '\$${totalMemoAmt.toStringAsFixed(2)}'),
+    ]
+        : isHoldApi
+        ? [
+      _row('Total Pcs', '$holdPcs'),
+      _row('Total Carat', '${holdCts.toStringAsFixed(3)} ct'),
+      if (holdStones.isNotEmpty)
+        _row('Hold Amount', '\$${holdTotalAmt.toStringAsFixed(2)}'),
+    ]
+        : isSaleApi
+        ? [
+      _row('Total Pcs', '$salePcs'),
+      _row('Total Carat', '${saleCts.toStringAsFixed(3)} ct'),
+      _row('Sale Amount', '\$${saleAmt.toStringAsFixed(2)}'),
+      _row('Paid',
+          '\$${saleSummary!.paymentAmount.toStringAsFixed(2)}'),
+      _row('Outstanding',
+          '\$${saleSummary!.outstandingAmount.toStringAsFixed(2)}'),
+    ]
+        : [
+      _row('Sub Total', _money(_subTotal)),
+      _row('Discount', _money(0)),
+      _row('GST (1.5%)', _money(_gst)),
+    ];
 
     return CommonScaffold(
       title: 'Transaction Details',
@@ -187,14 +258,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
               children: [
                 _buildHeaderCard(
-                  statusText: firstStone?.status.isNotEmpty == true
-                      ? firstStone!.status
-                      : (memoSummary?.status.isNotEmpty == true
-                          ? memoSummary!.status
-                          : _statusLabel),
-                  amountText: isMemoApi
-                      ? '\$${totalFinalAmt.toStringAsFixed(2)}'
-                      : item.amount,
+                  statusText: statusText,
+                  amountText: amountText,
+                  summaryRows: summaryRows,
                 ),
                 const SizedBox(height: 14),
                 _section(
@@ -202,180 +268,70 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   title: 'Party Details',
                   children: isMemoApi
                       ? [
-                          _row(
-                            'Party Name',
-                            (firstStone?.partyName.isNotEmpty == true
-                                    ? firstStone!.partyName
-                                    : memoSummary!.partyName)
-                                .ifEmpty('-'),
-                          ),
-                          _row('Memo No.', memoSummary!.memoNo.ifEmpty('-')),
-                          _row('Memo Date', memoSummary!.memoDate.ifEmpty('-')),
-                          _row(
-                            'Status',
-                            (firstStone?.status.isNotEmpty == true
-                                    ? firstStone!.status
-                                    : memoSummary!.status)
-                                .ifEmpty('-'),
-                          ),
-                        ]
+                    _row(
+                      'Party Name',
+                      (firstStone?.partyName.isNotEmpty == true
+                          ? firstStone!.partyName
+                          : memoSummary!.partyName)
+                          .ifEmpty('-'),
+                    ),
+                    _row('Memo No.', memoSummary!.memoNo.ifEmpty('-')),
+                    _row('Memo Date', memoSummary!.memoDate.ifEmpty('-')),
+                    _row(
+                      'Status',
+                      (firstStone?.status.isNotEmpty == true
+                          ? firstStone!.status
+                          : memoSummary!.status)
+                          .ifEmpty('-'),
+                    ),
+                  ]
+                      : isSaleApi
+                      ? [
+                    _row(
+                      'Party Name',
+                      (firstSale?.partyName.isNotEmpty == true
+                          ? firstSale!.partyName
+                          : saleSummary!.partyName)
+                          .ifEmpty('-'),
+                    ),
+                    _row('Invoice No.',
+                        saleSummary!.invoiceNo.ifEmpty('-')),
+                    _row('Invoice Date',
+                        saleSummary!.invoiceDate.ifEmpty('-')),
+                    _row(
+                      'Status',
+                      (firstSale?.status.isNotEmpty == true
+                          ? firstSale!.status
+                          : saleSummary!.status)
+                          .ifEmpty('-'),
+                    ),
+                  ]
                       : [
-                          _row('Party Name', item.party),
-                          // _row('Contact No.', '+91 90000 00000'),
-                          // _row('Email', 'accounts@example.com'),
-                          // _row('GSTIN', 'SAMPLE-GSTIN'),
-                        ],
+                    _row('Party Name', item.party),
+                  ],
                 ),
-                // const SizedBox(height: 14),
-                // _buildShippingCard(),
                 const SizedBox(height: 14),
                 if (isMemoApi)
                   _buildMemoStonesSection(provider!)
                 else if (isHoldApi)
                   _buildHoldStonesSection(provider!)
-                else
-                  _buildStoneCard(),
-                const SizedBox(height: 14),
-                _section(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Payment Summary',
-                  children: isMemoApi
-                      ? [
-                    _row('Total Pcs', '$totalPcs'),
-                    _row('Total Carat',
-                        '${totalCts.toStringAsFixed(3)} ct'),
-                    if (stones.isNotEmpty)
-                      _row('Memo Amount',
-                          '\$${totalMemoAmt.toStringAsFixed(2)}'),
-                    Divider(height: 18, color: AppColors.secondary),
-                    _row('Final Amount',
-                        '\$${totalFinalAmt.toStringAsFixed(2)}',
-                        highlight: true),
-                  ]
-                      : isHoldApi
-                      ? [
-                    _row('Total Pcs', '$holdPcs'),
-                    _row('Total Carat',
-                        '${holdCts.toStringAsFixed(3)} ct'),
-                    if (holdStones.isNotEmpty)
-                      _row('Hold Amount',
-                          '\$${holdTotalAmt.toStringAsFixed(2)}'),
-                    Divider(height: 18, color: AppColors.secondary),
-                    _row('Final Amount',
-                        '\$${holdFinalAmt.toStringAsFixed(2)}',
-                        highlight: true),
-                  ]
-                      : [
-                    _row('Sub Total', _money(_subTotal)),
-                    _row('Discount', _money(0)),
-                    _row('GST (1.5%)', _money(_gst)),
-                    Divider(height: 18, color: AppColors.secondary),
-                    _row('Total Amount', _money(_total),
-                        highlight: true),
-                  ],
-                ),
+                else if (isSaleApi)
+                    _buildSaleStonesSection(provider!)
+                  else
+                    _buildStoneCard(),
               ],
             ),
           ),
           if (isLoading) const FullScreenLoader(message: 'Loading details...'),
-
         ],
       ),
     );
   }
 
-  Widget _buildMemoStonesSection(AdminTransactionProvider provider) {
-    if (provider.isMemoDetailLoading) {
-      return const SizedBox.shrink();
-    }
+  // ---------- Stone sections ----------
 
-    if (provider.memoDetailError != null) {
-      return _section(
-        icon: Icons.diamond_outlined,
-        title: 'Stone Details',
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              provider.memoDetailError!,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratMedium,
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final stones = provider.memoDetailStones;
-    if (stones.isEmpty) {
-      return _section(
-        icon: Icons.diamond_outlined,
-        title: 'Stone Details',
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'No stone details found',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratMedium,
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      children: List.generate(stones.length, (index) {
-        final s = stones[index];
-        final cutPolSym = [
-          s.cutName.ifEmpty('-'),
-          s.polishName.ifEmpty('-'),
-          s.symmName.ifEmpty('-'),
-        ].join(' / ');
-        final labCert = [
-          if (s.labName.isNotEmpty) s.labName,
-          if (s.labReportNo.isNotEmpty) s.labReportNo,
-        ].join(' • ');
-
-        return Padding(
-          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 12),
-          child: _section(
-            icon: Icons.diamond_outlined,
-            title: stones.length > 1
-                ? 'Stone Details #${index + 1}'
-                : 'Stone Details',
-            children: [
-              _row('Stone No.', s.stoneNo.ifEmpty('-')),
-              _row('Certificate', labCert.ifEmpty('-')),
-              _row('Shape', s.shapeName.ifEmpty('-')),
-              _row('Location', s.locationId.ifEmpty('-')),
-              _row('Pcs / Carat', '${s.pcs} / ${s.cts.toStringAsFixed(3)} ct'),
-              _row(
-                'Color / Clarity',
-                '${s.colorName.ifEmpty('-')} / ${s.clarityName.ifEmpty('-')}',
-              ),
-              _row('Cut / Polish / Sym', cutPolSym),
-              _row('Rate', '\$${s.memoRate.toStringAsFixed(2)}'),
-              _row('Discount', '${s.memoDiscount.toStringAsFixed(2)}%'),
-              _row('Memo Amt', '\$${s.memoAmt.toStringAsFixed(2)}'),
-              _row('Final Amt', '\$${s.finalAmt.toStringAsFixed(2)}'),
-            ],
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _buildHoldStonesSection(AdminTransactionProvider provider) {
-    if (provider.isHoldDetailLoading) return const SizedBox.shrink();
-
-    Widget message(String text) => _section(
+  Widget _messageCard(String text) {
+    return _section(
       icon: Icons.diamond_outlined,
       title: 'Stone Details',
       children: [
@@ -392,65 +348,208 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         ),
       ],
     );
+  }
 
-    if (provider.holdDetailError != null) {
-      return message(provider.holdDetailError!);
+  Widget _buildMemoStonesSection(AdminTransactionProvider provider) {
+    if (provider.isMemoDetailLoading) return const SizedBox.shrink();
+    if (provider.memoDetailError != null) {
+      return _messageCard(provider.memoDetailError!);
     }
 
-    final stones = provider.holdDetailStones;
-    if (stones.isEmpty) return message('No stone details found');
+    final stones = provider.memoDetailStones;
+    if (stones.isEmpty) return _messageCard('No stone details found');
 
     return Column(
       children: List.generate(stones.length, (index) {
         final s = stones[index];
-        final cutPolSym = [
-          s.cutName.ifEmpty('-'),
-          s.polishName.ifEmpty('-'),
-          s.symmName.ifEmpty('-'),
-        ].join(' / ');
-        final labCert = [
-          if (s.labName.isNotEmpty) s.labName,
-          if (s.labReportNo.isNotEmpty) s.labReportNo,
-        ].join(' • ');
-        final flr = [
-          s.flrIntensName.ifEmpty('-'),
-          s.flrColorName.ifEmpty('-'),
-        ].join(' / ');
-
         return Padding(
-          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 12),
-          child: _section(
-            icon: Icons.diamond_outlined,
-            title: stones.length > 1
-                ? 'Stone Details #${index + 1}'
-                : 'Stone Details',
-            children: [
-              _row('Stone No.', s.stoneNo.ifEmpty('-')),
-              _row('Certificate', labCert.ifEmpty('-')),
-              _row('Shape', s.shapeName.ifEmpty('-')),
-              _row('Location', s.locationId.ifEmpty('-')),
-              _row('Pcs / Carat', '${s.pcs} / ${s.cts.toStringAsFixed(3)} ct'),
-              _row('Color / Clarity',
-                  '${s.colorName.ifEmpty('-')} / ${s.clarityName.ifEmpty('-')}'),
-              _row('Cut / Polish / Sym', cutPolSym),
-              _row('Fluorescence', flr),
-              if (s.measurement.isNotEmpty) _row('Measurement', s.measurement),
-              _row('Live Rap', '\$${s.liveRap.toStringAsFixed(2)}'),
-              _row('Rap Amount', '\$${s.liveRapAmount.toStringAsFixed(2)}'),
-              _row('Rate', '\$${s.holdRate.toStringAsFixed(2)}'),
-              _row('Discount', '${s.holdDiscount.toStringAsFixed(2)}%'),
-              _row('Hold Amt', '\$${s.holdAmt.toStringAsFixed(2)}'),
-              _row('Final Amt', '\$${s.finalAmt.toStringAsFixed(2)}'),
-            ],
+          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 10),
+          child: _stoneTile(
+            shape: s.shapeName,
+            cts: s.cts,
+            color: s.colorName,
+            clarity: s.clarityName,
+            stoneNo: s.stoneNo,
+            cutPolSym: [s.cutName, s.polishName, s.symmName]
+                .map((e) => e.ifEmpty('-'))
+                .join(' '),
+            cert: s.labReportNo,
+            discount: s.memoDiscount,
+            total: s.finalAmt,
+            rate: s.memoRate,
           ),
         );
       }),
     );
   }
 
+  Widget _buildHoldStonesSection(AdminTransactionProvider provider) {
+    if (provider.isHoldDetailLoading) return const SizedBox.shrink();
+    if (provider.holdDetailError != null) {
+      return _messageCard(provider.holdDetailError!);
+    }
+
+    final stones = provider.holdDetailStones;
+    if (stones.isEmpty) return _messageCard('No stone details found');
+
+    return Column(
+      children: List.generate(stones.length, (index) {
+        final s = stones[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 10),
+          child: _stoneTile(
+            shape: s.shapeName,
+            cts: s.cts,
+            color: s.colorName,
+            clarity: s.clarityName,
+            stoneNo: s.stoneNo,
+            cutPolSym: [s.cutName, s.polishName, s.symmName]
+                .map((e) => e.ifEmpty('-'))
+                .join(' '),
+            cert: s.labReportNo,
+            discount: s.holdDiscount,
+            total: s.finalAmt,
+            rate: s.holdRate,
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildSaleStonesSection(AdminTransactionProvider provider) {
+    if (provider.isSaleDetailLoading) return const SizedBox.shrink();
+    if (provider.saleDetailError != null) {
+      return _messageCard(provider.saleDetailError!);
+    }
+
+    final stones = provider.saleDetailStones;
+    if (stones.isEmpty) return _messageCard('No stone details found');
+
+    return Column(
+      children: List.generate(stones.length, (index) {
+        final s = stones[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == stones.length - 1 ? 0 : 10),
+          child: _stoneTile(
+            shape: s.shapeName,
+            cts: s.cts,
+            color: s.colorName,
+            clarity: s.clarityName,
+            stoneNo: s.stoneNo,
+            cutPolSym: [s.cutName, s.polishName, s.symmName]
+                .map((e) => e.ifEmpty('-'))
+                .join(' '),
+            cert: s.labReportNo,
+            discount: s.saleDiscount,
+            total: s.finalAmt,
+            rate: s.saleRate,
+          ),
+        );
+      }),
+    );
+  }
+
+  // 3-row stone card (title nahi)
+  Widget _stoneTile({
+    required String shape,
+    required double cts,
+    required String color,
+    required String clarity,
+    required String stoneNo,
+    required String cutPolSym,
+    required String cert,
+    required double discount,
+    required double total,
+    required double rate,
+  }) {
+    final TextStyle bold = TextStyle(
+      fontFamily: FontFamily.montserratBold,
+      fontSize: 12,
+      color: AppColors.textPrimary,
+    );
+    final TextStyle light = TextStyle(
+      fontFamily: FontFamily.montserratMedium,
+      fontSize: 12,
+      color: AppColors.textSecondary,
+    );
+
+    Widget cell(String text, TextStyle style, Alignment align, int flex) {
+      return Expanded(
+        flex: flex,
+        child: Align(
+          alignment: align,
+          child: Text(
+            text,
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: _cardDecoration(),
+      child: Column(
+        children: [
+          // Row 1: Shape | Cts | Color | Clarity
+          Row(
+            children: [
+              cell(shape.ifEmpty('-'), bold, Alignment.centerLeft, 3),
+              cell('${cts.toStringAsFixed(3)} Cts', bold, Alignment.center, 3),
+              cell(color.ifEmpty('-'), light, Alignment.center, 2),
+              cell(clarity.ifEmpty('-'), light, Alignment.centerRight, 2),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Row 2: Stone No | Cut Polish Sym | Certificate
+          Row(
+            children: [
+              cell(stoneNo.ifEmpty('-'), light, Alignment.centerLeft, 3),
+              cell(cutPolSym, bold, Alignment.center, 3),
+              cell(cert.ifEmpty('-'), light, Alignment.centerRight, 4),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Row 3: Discount | Total | $/CTS
+          Row(
+            children: [
+              cell(discount.toStringAsFixed(2), light, Alignment.centerLeft, 3),
+              cell('Total : \$${total.toStringAsFixed(2)}', bold,
+                  Alignment.center, 4),
+              cell('\$/CTS : \$${rate.toStringAsFixed(2)}', bold,
+                  Alignment.centerRight, 4),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Non-API (dummy) stone card
+  Widget _buildStoneCard() {
+    return _stoneTile(
+      shape: 'Round',
+      cts: 1.00,
+      color: 'D',
+      clarity: 'VVS1',
+      stoneNo: 'D1001',
+      cutPolSym: 'EX EX EX',
+      cert: '2141234567',
+      discount: 0,
+      total: _subTotal.toDouble(),
+      rate: _subTotal.toDouble(),
+    );
+  }
+
   // ---------- Header ----------
 
-  Widget _buildHeaderCard({String? statusText, String? amountText}) {
+  Widget _buildHeaderCard({
+    String? statusText,
+    String? amountText,
+    List<Widget> summaryRows = const [],
+  }) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
@@ -512,73 +611,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           ),
           const SizedBox(height: 14),
           Divider(height: 1, color: AppColors.secondary),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          ...summaryRows,
+          Divider(height: 18, color: AppColors.secondary),
           _row('Total Amount', amountText ?? item.amount, highlight: true),
         ],
       ),
-    );
-  }
-
-  // ---------- Shipping Address ----------
-
-  Widget _buildShippingCard() {
-    return _section(
-      icon: Icons.local_shipping_outlined,
-      title: 'Shipping Address',
-      children: [
-        Text(
-          item.party,
-          style: TextStyle(
-            fontFamily: FontFamily.montserratBold,
-            fontSize: 13,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '101, Diamond Plaza, Sample Road,\n'
-              'Surat, Gujarat - 395000, India',
-          style: TextStyle(
-            fontFamily: FontFamily.montserratMedium,
-            fontSize: 12,
-            height: 1.6,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Icon(Icons.call_outlined, size: 16, color: _color),
-            const SizedBox(width: 6),
-            Text(
-              '+91 90000 00000',
-              style: TextStyle(
-                fontFamily: FontFamily.montserratSemiBold,
-                fontSize: 12,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ---------- Stone Details ----------
-
-  Widget _buildStoneCard() {
-    return _section(
-      icon: Icons.diamond_outlined,
-      title: 'Stone Details',
-      children: [
-        _row('Stone ID', 'D1001'),
-        _row('Certificate No.', '2141234567'),
-        _row('Shape', 'Round'),
-        _row('Carat', '1.00 ct'),
-        _row('Color / Clarity', 'D / VVS1'),
-        _row('Cut / Polish / Sym', 'EX / EX / EX'),
-        _row('Amount', _money(_subTotal)),
-      ],
     );
   }
 
@@ -646,9 +684,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   ? FontFamily.montserratBold
                   : FontFamily.montserratMedium,
               fontSize: highlight ? 14 : 12,
-              color: highlight
-                  ? AppColors.textPrimary
-                  : AppColors.textSecondary,
+              color:
+              highlight ? AppColors.textPrimary : AppColors.textSecondary,
             ),
           ),
           const SizedBox(width: 12),

@@ -6,6 +6,9 @@ import 'package:get_storage/get_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:toastification/toastification.dart';
 
+import 'providers/branch_session_provider.dart';
+import 'providers/general_setting_provider.dart';
+import 'providers/permission_provider.dart';
 import 'providers/splash_provider.dart';
 import 'routes/app_routes.dart';
 import 'services/api_service.dart';
@@ -29,6 +32,18 @@ Future<void> main() async {
         ChangeNotifierProvider(
           lazy: false,
           create: (_) => SplashProvider(navigationService),
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => PermissionProvider(),
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => GeneralSettingProvider(),
+        ),
+        ChangeNotifierProvider(
+          lazy: false,
+          create: (_) => BranchSessionProvider(),
         ),
       ],
       child: MyApp(navigationService: navigationService),

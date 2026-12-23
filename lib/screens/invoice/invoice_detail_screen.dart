@@ -17,6 +17,7 @@ import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../utills/pdf_file_helper.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/receive_party_fields.dart';
 
 class InvoiceDetailScreen extends StatefulWidget {
   const InvoiceDetailScreen({super.key, required this.invoice});
@@ -1090,10 +1091,36 @@ class _InvoicePdfHeaderIconButton extends StatelessWidget {
   }
 }
 
-class _InvoicePrintFormatDialog extends StatelessWidget {
+class _InvoicePrintFormatDialog extends StatefulWidget {
   const _InvoicePrintFormatDialog({required this.showSignatureAction});
 
   final bool showSignatureAction;
+
+  @override
+  State<_InvoicePrintFormatDialog> createState() =>
+      _InvoicePrintFormatDialogState();
+}
+
+class _InvoicePrintFormatDialogState extends State<_InvoicePrintFormatDialog> {
+  final _receivePartyNameController = TextEditingController();
+  final _receivePartyMobileController = TextEditingController();
+
+  bool get showSignatureAction => widget.showSignatureAction;
+
+  @override
+  void dispose() {
+    _receivePartyNameController.dispose();
+    _receivePartyMobileController.dispose();
+    super.dispose();
+  }
+
+  String? _receivePartyError() {
+    if (!showSignatureAction) return null;
+    return receivePartyValidationError(
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1116,7 +1143,8 @@ class _InvoicePrintFormatDialog extends StatelessWidget {
           ),
           content: SizedBox(
             width: maxWidth.clamp(280, 380),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1240,8 +1268,15 @@ class _InvoicePrintFormatDialog extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  ReceivePartyFields(
+                    nameController: _receivePartyNameController,
+                    mobileController: _receivePartyMobileController,
+                    enabled: !provider.isBusy,
+                  ),
                 ],
               ],
+            ),
             ),
           ),
           actions: [
@@ -1276,6 +1311,17 @@ class _InvoicePrintFormatDialog extends StatelessWidget {
     BuildContext context,
     InvoicePrintProvider provider,
   ) async {
+    final receiveError = _receivePartyError();
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
+        isSuccess: false,
+      );
+      return;
+    }
+
     final signature = await showDialog<Uint8List>(
       context: context,
       barrierDismissible: false,
@@ -1286,6 +1332,8 @@ class _InvoicePrintFormatDialog extends StatelessWidget {
     final uploaded = await provider.uploadSignature(
       signatureBytes: signature,
       fileName: 'signature.png',
+      receivePartyName: _receivePartyNameController.text,
+      receivePartyMobileNo: _receivePartyMobileController.text,
     );
     if (!context.mounted) return;
 
@@ -1339,6 +1387,16 @@ class _InvoicePrintFormatDialog extends StatelessWidget {
         context: context,
         title: 'Error',
         message: 'Please add signature before printing.',
+        isSuccess: false,
+      );
+      return;
+    }
+    final receiveError = _receivePartyError();
+    if (receiveError != null) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: receiveError,
         isSuccess: false,
       );
       return;

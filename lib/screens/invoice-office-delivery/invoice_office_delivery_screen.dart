@@ -1,18 +1,27 @@
+import 'package:diamax_flutter/widgets/transaction_module_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/invoice.dart';
+import '../../providers/general_setting_provider.dart';
 import '../../providers/invoice_office_delivery_print_provider.dart';
 import '../../providers/invoice_office_delivery_provider.dart';
+import '../../providers/permission_provider.dart';
 import '../../routes/app_routes.dart';
 import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
+import '../../utills/app_permissions.dart';
 import '../../utills/app_toast.dart';
+import '../../utills/send_email_signature.dart';
 import '../../widgets/app_list_shimmer.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/app_pdf_preview_dialog.dart';
 import '../../widgets/delivery_info_dialog.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/searchable_party_picker.dart';
+import 'jewellery_invoice_office_delivery_detail_screen.dart';
+import 'mix_invoice_office_delivery_detail_screen.dart';
+import 'rough_invoice_office_delivery_detail_screen.dart';
 
 class InvoiceOfficeDeliveryScreen extends StatefulWidget {
   const InvoiceOfficeDeliveryScreen({super.key});
@@ -23,6 +32,38 @@ class InvoiceOfficeDeliveryScreen extends StatefulWidget {
 
 class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScreen> {
   String? _downloadingInvoiceId;
+  int _selectedCategory = 0;
+  bool _didSyncModule = false;
+
+  List<TransactionModuleInfo> _modulesFor(PermissionProvider permissions) =>
+      TransactionModuleTabs.forSaleOfficeDelivery(permissions);
+
+  void _syncActiveModule(List<TransactionModuleInfo> modules) {
+    if (modules.isEmpty || !mounted) return;
+    final provider = context.read<InvoiceOfficeDeliveryProvider>();
+    final idx = modules.indexWhere((m) => m.id == provider.activeModule);
+    if (idx < 0) {
+      setState(() => _selectedCategory = 0);
+      provider.setActiveModule(modules.first.id);
+      return;
+    }
+    if (_selectedCategory != idx) {
+      setState(() => _selectedCategory = idx);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didSyncModule) return;
+    _didSyncModule = true;
+    context.read<GeneralSettingProvider>().load();
+    final modules = _modulesFor(context.read<PermissionProvider>());
+    if (modules.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncActiveModule(modules);
+    });
+  }
 
   bool _isDelivered(Invoice invoice) {
     final raw = invoice.orderStatusRaw.trim().toUpperCase();
@@ -114,9 +155,42 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
     }
   }
 
+  String? _listLoaderMessage(InvoiceOfficeDeliveryProvider provider) {
+    if (_downloadingInvoiceId != null) return 'Downloading PDF...';
+    if (provider.isPartiesLoading) return 'Loading parties...';
+    if (provider.isLoadingMore) return null;
+    if (provider.isJewellery && provider.isJewelleryLoading) {
+      return 'Loading jewellery invoices...';
+    }
+    if (provider.isMix && provider.isMixLoading) {
+      return 'Loading mix invoices...';
+    }
+    if (provider.isRough && provider.isRoughLoading) {
+      return 'Loading rough invoices...';
+    }
+    if (!provider.isJewellery &&
+        !provider.isMix &&
+        !provider.isRough &&
+        provider.isInvoicesLoading) {
+      return 'Loading invoices...';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final permissions = context.watch<PermissionProvider>();
+    final modules = _modulesFor(permissions);
+    final provider = context.watch<InvoiceOfficeDeliveryProvider>();
+    final loaderMessage = _listLoaderMessage(provider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncActiveModule(modules);
+    });
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         toolbarHeight: 96,
@@ -196,245 +270,468 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
           ],
         ),
       ),
-      body: Consumer<InvoiceOfficeDeliveryProvider>(
-        builder: (context, provider, child) {
-          return Stack(
-            children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  if (notification is! ScrollUpdateNotification) {
-                    return false;
-                  }
-                  if (!provider.hasMore ||
-                      provider.isLoadingMore ||
-                      provider.isInvoicesLoading) {
-                    return false;
-                  }
-                  final metrics = notification.metrics;
-                  if (metrics.maxScrollExtent <= 0) return false;
-                  if (metrics.pixels < metrics.maxScrollExtent - 240) {
-                    return false;
-                  }
-                  // Defer so we don't start work during the scroll frame.
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!context.mounted) return;
-                    final p = context.read<InvoiceOfficeDeliveryProvider>();
-                    if (p.hasMore && !p.isLoadingMore && !p.isInvoicesLoading) {
-                      p.loadMoreInvoices();
-                    }
-                  });
-                  return false;
+      body: Column(
+        children: [
+          if (modules.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TransactionModuleTabs(
+                modules: modules,
+                selectedIndex:
+                    _selectedCategory.clamp(0, modules.length - 1),
+                onSelected: (index) {
+                  setState(() => _selectedCategory = index);
+                  context
+                      .read<InvoiceOfficeDeliveryProvider>()
+                      .setActiveModule(modules[index].id);
                 },
-                child: RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: () =>
-                      context.read<InvoiceOfficeDeliveryProvider>().loadInvoices(
-                            reset: true,
-                            silent: true,
+              ),
+            ),
+          Expanded(
+            child: Consumer<InvoiceOfficeDeliveryProvider>(
+              builder: (context, provider, child) {
+                final isJewellery = provider.isJewellery;
+                final isMix = provider.isMix;
+                final isRough = provider.isRough;
+                final recordCount = isJewellery
+                    ? provider.jewelleryInvoices.length
+                    : isMix
+                        ? provider.mixInvoices.length
+                        : isRough
+                            ? provider.roughInvoices.length
+                            : provider.invoices.length;
+                final listTitle = isJewellery
+                    ? 'Jewellery Invoices'
+                    : isMix
+                        ? 'Mix Invoices'
+                        : isRough
+                            ? 'Rough Invoices'
+                            : 'All Invoices';
+
+                return Stack(
+                  children: [
+                    NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification is! ScrollUpdateNotification) {
+                          return false;
+                        }
+                        if (!provider.hasMore ||
+                            provider.isLoadingMore ||
+                            provider.isListLoading) {
+                          return false;
+                        }
+                        final metrics = notification.metrics;
+                        if (metrics.maxScrollExtent <= 0) return false;
+                        if (metrics.pixels < metrics.maxScrollExtent - 240) {
+                          return false;
+                        }
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!context.mounted) return;
+                          final p =
+                              context.read<InvoiceOfficeDeliveryProvider>();
+                          if (p.hasMore &&
+                              !p.isLoadingMore &&
+                              !p.isListLoading) {
+                            p.loadMoreActive();
+                          }
+                        });
+                        return false;
+                      },
+                      child: RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () => context
+                            .read<InvoiceOfficeDeliveryProvider>()
+                            .refreshActiveList(silent: true),
+                        child: CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
                           ),
-                  child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        children: [
-                          _SummarySection(provider: provider),
-                          const SizedBox(height: 20),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child:_DeliveredStatusDropdown(provider: provider),
-                              ),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: 150,
-                                child: _InvoicePartyDropdown(provider: provider),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(17),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primaryDark.withValues(
-                                    alpha: 0.07,
-                                  ),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 7),
+                          slivers: [
+                            SliverPadding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                              sliver: SliverToBoxAdapter(
+                                child: Column(
+                                  children: [
+                                    _SummarySection(provider: provider),
+                                    const SizedBox(height: 20),
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: _DeliveredStatusDropdown(
+                                            provider: provider,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        SizedBox(
+                                          width: 150,
+                                          child: _InvoicePartyDropdown(
+                                            provider: provider,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadius.circular(17),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.primaryDark
+                                                .withValues(alpha: 0.07),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 7),
+                                          ),
+                                        ],
+                                      ),
+                                      child: TextField(
+                                        controller: provider.searchController,
+                                        style: TextStyle(
+                                          fontFamily:
+                                              FontFamily.montserratMedium,
+                                          color: AppColors.textPrimary,
+                                          fontSize: 13,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: isJewellery
+                                              ? 'Search jewellery invoice'
+                                              : isMix
+                                                  ? 'Search mix invoice'
+                                                  : isRough
+                                                      ? 'Search rough invoice'
+                                                      : 'Search invoice or customer',
+                                          hintStyle: TextStyle(
+                                            fontFamily:
+                                                FontFamily.montserratRegular,
+                                            color: AppColors.textSecondary,
+                                            fontSize: 11.5,
+                                          ),
+                                          prefixIcon: const Icon(
+                                            Icons.search_rounded,
+                                            color: AppColors.primary,
+                                          ),
+                                          filled: true,
+                                          fillColor: AppColors.surface,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            vertical: 16,
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(17),
+                                            borderSide: BorderSide(
+                                              color: AppColors.secondary
+                                                  .withValues(alpha: 0.8),
+                                            ),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(17),
+                                            borderSide: const BorderSide(
+                                              color: AppColors.primary,
+                                              width: 1.4,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            listTitle,
+                                            style: TextStyle(
+                                              fontFamily:
+                                                  FontFamily.montserratBold,
+                                              color: AppColors.textPrimary,
+                                              fontSize: 18,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 11,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary
+                                                .withValues(alpha: 0.09),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '$recordCount RECORDS',
+                                            style: TextStyle(
+                                              fontFamily: FontFamily
+                                                  .montserratSemiBold,
+                                              color: AppColors.primary,
+                                              fontSize: 8.5,
+                                              letterSpacing: 0.7,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                            child: TextField(
-                              controller: provider.searchController,
-                              style: TextStyle(
-                                fontFamily: FontFamily.montserratMedium,
-                                color: AppColors.textPrimary,
-                                fontSize: 13,
+                            if (isRough) ...[
+                              ..._moduleInvoiceSlivers(
+                                context: context,
+                                loading: provider.isRoughLoading &&
+                                    !provider.isLoadingMore,
+                                isLoadingMore: provider.isLoadingMore,
+                                items: provider.roughInvoices,
+                                error: provider.roughError,
+                                emptyMessage:
+                                    'No matching rough invoices found',
+                                transactionType: deliveryEmailTransactionType(
+                                  moduleId: AppPermissions.moduleRough,
+                                  isMemo: false,
+                                ),
+                                onReload: () =>
+                                    provider.loadRough(silent: true),
+                                isMixRough: true,
+                                detailBuilder: (invoice) =>
+                                    RoughInvoiceOfficeDeliveryDetailScreen(
+                                  saleInvoiceNo: invoice.id,
+                                  invoice: invoice,
+                                ),
                               ),
-                              decoration: InputDecoration(
-                                hintText: 'Search invoice or customer',
-                                hintStyle: TextStyle(
-                                  fontFamily: FontFamily.montserratRegular,
-                                  color: AppColors.textSecondary,
-                                  fontSize: 11.5,
+                            ] else if (isMix) ...[
+                              ..._moduleInvoiceSlivers(
+                                context: context,
+                                loading: provider.isMixLoading &&
+                                    !provider.isLoadingMore,
+                                isLoadingMore: provider.isLoadingMore,
+                                items: provider.mixInvoices,
+                                error: provider.mixError,
+                                emptyMessage:
+                                    'No matching mix invoices found',
+                                transactionType: deliveryEmailTransactionType(
+                                  moduleId: AppPermissions.moduleMix,
+                                  isMemo: false,
                                 ),
-                                prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  color: AppColors.primary,
+                                onReload: () => provider.loadMix(silent: true),
+                                isMixRough: true,
+                                detailBuilder: (invoice) =>
+                                    MixInvoiceOfficeDeliveryDetailScreen(
+                                  saleInvoiceNo: invoice.id,
+                                  invoice: invoice,
                                 ),
-                                filled: true,
-                                fillColor: AppColors.surface,
-                                contentPadding:
-                                const EdgeInsets.symmetric(
-                                  vertical: 16,
+                              ),
+                            ] else if (isJewellery) ...[
+                              ..._moduleInvoiceSlivers(
+                                context: context,
+                                isJewellery: true,
+                                loading: provider.isJewelleryLoading &&
+                                    !provider.isLoadingMore,
+                                isLoadingMore: provider.isLoadingMore,
+                                items: provider.jewelleryInvoices,
+                                error: provider.jewelleryError,
+                                emptyMessage:
+                                    'No matching jewellery invoices found',
+                                transactionType: deliveryEmailTransactionType(
+                                  moduleId: AppPermissions.moduleJewellery,
+                                  isMemo: false,
                                 ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(17),
-                                  borderSide: BorderSide(
-                                    color: AppColors.secondary.withValues(
-                                      alpha: 0.8,
+                                onReload: () =>
+                                    provider.loadJewellery(silent: true),
+                                detailBuilder: (invoice) =>
+                                    JewelleryInvoiceOfficeDeliveryDetailScreen(
+                                  saleInvoiceNo: invoice.id,
+                                  invoice: invoice,
+                                ),
+                              ),
+                            ] else if (provider.isInvoicesLoading &&
+                                !provider.isLoadingMore)
+                              const AppListCardShimmer()
+                            else if (provider.invoices.isEmpty)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Text(
+                                    provider.invoicesError ??
+                                        'No matching invoices found',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily:
+                                          FontFamily.montserratMedium,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
                                 ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(17),
-                                  borderSide: const BorderSide(
-                                    color: AppColors.primary,
-                                    width: 1.4,
-                                  ),
+                              )
+                            else ...[
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  24,
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: provider.invoices.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final invoice = provider.invoices[index];
+                                    return _InvoiceCard(
+                                      invoice: invoice,
+                                      transactionType:
+                                          deliveryEmailTransactionType(
+                                        moduleId: AppPermissions.moduleStock,
+                                        isMemo: false,
+                                      ),
+                                      isDelivered: _isDelivered(invoice),
+                                      isDownloading:
+                                          _downloadingInvoiceId == invoice.id,
+                                      onDownload: () =>
+                                          _downloadDeliveredPdf(invoice),
+                                      onTap: () async {
+                                        final result =
+                                            await Navigator.pushNamed(
+                                          context,
+                                          AppRoutes
+                                              .invoiceOfficeDeliveryDetail,
+                                          arguments: {
+                                            'invoice': invoice,
+                                            'deliveredStatus': provider
+                                                .selectedDeliveredStatus,
+                                          },
+                                        );
+                                        if (!context.mounted) return;
+                                        if (result == true) {
+                                          await context
+                                              .read<
+                                                  InvoiceOfficeDeliveryProvider>()
+                                              .loadInvoices(
+                                                reset: true,
+                                                silent: true,
+                                              );
+                                        }
+                                      },
+                                    );
+                                  },
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'All Invoices',
-                                  style: TextStyle(
-                                    fontFamily: FontFamily.montserratBold,
-                                    color: AppColors.textPrimary,
-                                    fontSize: 18,
+                              if (provider.isLoadingMore)
+                                const SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding:
+                                        EdgeInsets.fromLTRB(16, 0, 16, 28),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 11,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.09,
-                                  ),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '${provider.invoices.length} RECORDS',
-                                  style: TextStyle(
-                                    fontFamily: FontFamily.montserratSemiBold,
-                                    color: AppColors.primary,
-                                    fontSize: 8.5,
-                                    letterSpacing: 0.7,
-                                  ),
-                                ),
-                              ),
                             ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+        ),
+        if (loaderMessage != null) FullScreenLoader(message: loaderMessage),
+      ],
+    );
+  }
+
+  List<Widget> _moduleInvoiceSlivers({
+    required BuildContext context,
+    required bool loading,
+    required bool isLoadingMore,
+    required List<Invoice> items,
+    required String? error,
+    required String emptyMessage,
+    required String transactionType,
+    required Future<void> Function() onReload,
+    required Widget Function(Invoice invoice) detailBuilder,
+    bool isJewellery = false,
+    bool isMixRough = false,
+  }) {
+    if (loading && items.isEmpty) return const [AppListCardShimmer()];
+    if (items.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              error ?? emptyMessage,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: FontFamily.montserratMedium,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        sliver: SliverList.separated(
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final invoice = items[index];
+            return _InvoiceCard(
+              invoice: invoice,
+              isJewellery: isJewellery,
+              isMixRough: isMixRough,
+              transactionType: transactionType,
+              isDelivered: _isDelivered(invoice),
+              isDownloading: _downloadingInvoiceId == invoice.id,
+              onDownload: () => _downloadDeliveredPdf(invoice),
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider.value(
+                      value: context.read<InvoiceOfficeDeliveryProvider>(),
+                      child: detailBuilder(invoice),
                     ),
                   ),
-                  if (provider.isInvoicesLoading && !provider.isLoadingMore)
-                    const AppListCardShimmer()
-                  else if (provider.invoices.isEmpty)
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Text(
-                          provider.invoicesError ??
-                              'No matching invoices found',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: FontFamily.montserratMedium,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    )
-                  else ...[
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                      sliver: SliverList.separated(
-                        itemCount: provider.invoices.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final invoice = provider.invoices[index];
-                          return _InvoiceCard(
-                            invoice: invoice,
-                            isDelivered: _isDelivered(invoice),
-                            isDownloading: _downloadingInvoiceId == invoice.id,
-                            onDownload: () => _downloadDeliveredPdf(invoice),
-                            onTap: () async {
-                              final result = await Navigator.pushNamed(
-                                context,
-                                AppRoutes.invoiceOfficeDeliveryDetail,
-                                arguments: {
-                                  'invoice': invoice,
-                                  'deliveredStatus':
-                                      provider.selectedDeliveredStatus,
-                                },
-                              );
-                              if (!context.mounted) return;
-                              if (result == true) {
-                                await context
-                                    .read<InvoiceOfficeDeliveryProvider>()
-                                    .loadInvoices(reset: true, silent: true);
-                              }
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                    if (provider.isLoadingMore)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(16, 0, 16, 28),
-                          child: Center(
-                            child: SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: CircularProgressIndicator(strokeWidth: 2.4),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-                ),
-              ),
-              if (provider.isPartiesLoading)
-                const FullScreenLoader(message: 'Loading parties...'),
-              if (provider.isInvoicesLoading &&
-                  !provider.isLoadingMore &&
-                  !provider.isPartiesLoading)
-                const FullScreenLoader(message: 'Loading invoices...'),
-              if (_downloadingInvoiceId != null)
-                const FullScreenLoader(message: 'Downloading PDF...'),
-            ],
-          );
-        },
+                );
+                if (!context.mounted) return;
+                await onReload();
+              },
+            );
+          },
+        ),
       ),
-    );
+      if (isLoadingMore)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 28),
+            child: Center(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+            ),
+          ),
+        ),
+    ];
   }
 }
 
@@ -522,7 +819,7 @@ class _DeliveredStatusDropdown extends StatelessWidget {
               ),
             )
             .toList(),
-        onChanged: provider.isInvoicesLoading
+        onChanged: provider.isListLoading
             ? null
             : (status) {
                 if (status == null) return;
@@ -540,22 +837,106 @@ class _SummarySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (provider.isJewellery) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Count',
+                  value: provider.summaryCount.toString(),
+                  color: AppColors.accentDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Amt',
+                  value: _formatNumber(provider.summaryAmt),
+                  color: AppColors.success,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Metal Weight',
+                  value: _formatNumber(provider.summaryMetalWeight),
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Stone Weight',
+                  value: _formatNumber(provider.summaryStoneWeight),
+                  color: AppColors.accent,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    if (provider.isMix || provider.isRough) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Count',
+                  value: provider.summaryCount.toString(),
+                  color: AppColors.accentDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total CTC',
+                  value: _formatNumber(provider.summaryCts),
+                  color: AppColors.accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Total Amt',
+                  value: _formatNumber(provider.summaryAmt),
+                  color: AppColors.success,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'Price Per Cts',
+                  value: _formatNumber(provider.summaryPricePerCts),
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Row(
           children: [
-            // Expanded(
-            //   child: _SummaryChip(
-            //     label: 'Pcs',
-            //     value: _formatNumber(provider.totalPcs),
-            //     color: AppColors.primary,
-            //   ),
-            // ),
-            // const SizedBox(width: 8),
             Expanded(
               child: _SummaryChip(
                 label: 'Count',
-                value: provider.totalCount.toString(),
+                value: provider.summaryCount.toString(),
                 color: AppColors.accentDark,
               ),
             ),
@@ -563,7 +944,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'AvgRate',
-                value: _formatNumber(provider.totalRate),
+                value: _formatNumber(provider.summaryAvgRate),
                 color: AppColors.success,
               ),
             ),
@@ -575,7 +956,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'Total Amt',
-                value: _formatNumber(provider.totalAmt),
+                value: _formatNumber(provider.summaryAmt),
                 color: AppColors.primaryDark,
               ),
             ),
@@ -583,7 +964,7 @@ class _SummarySection extends StatelessWidget {
             Expanded(
               child: _SummaryChip(
                 label: 'Total CTC',
-                value: _formatNumber(provider.totalCts),
+                value: _formatNumber(provider.summaryCts),
                 color: AppColors.accent,
               ),
             ),
@@ -660,13 +1041,19 @@ class _SummaryChip extends StatelessWidget {
 class _InvoiceCard extends StatelessWidget {
   const _InvoiceCard({
     required this.invoice,
+    required this.transactionType,
     required this.onTap,
     required this.isDelivered,
     required this.isDownloading,
     required this.onDownload,
+    this.isJewellery = false,
+    this.isMixRough = false,
   });
 
   final Invoice invoice;
+  final bool isJewellery;
+  final bool isMixRough;
+  final String transactionType;
   final VoidCallback onTap;
   final bool isDelivered;
   final bool isDownloading;
@@ -683,6 +1070,7 @@ class _InvoiceCard extends StatelessWidget {
     final finalAmt = invoice.listGrandTotal != 0
         ? invoice.listGrandTotal
         : invoice.grandTotal;
+    final showMail = isDelivered ;
 
     return Material(
       color: AppColors.surface,
@@ -790,36 +1178,26 @@ class _InvoiceCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Material(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => DeliveryInfoDialog.showForMemo(
-                        context: context,
-                        title: 'Delivery Info · ${invoice.id}',
-                        billingCompanyName: invoice.billingCompanyName,
-                        billingName: invoice.billingName,
-                        billingAddress: invoice.billingAddress,
-                        shippingCompanyName: invoice.shippingCompanyName,
-                        shippingAddress: invoice.shippingAddress,
-                        cityName: invoice.cityName,
-                        stateName: invoice.stateName,
-                        deliverBy: invoice.deliverBy,
-                        deliverAssignBy: invoice.deliverAssignBy,
-                        deliverDate: invoice.deliverDate,
-                        deliveredDate: invoice.deliveredDate,
-                        mailTelephoneNo: invoice.mailTelephoneNo,
-                        shipTelephoneNo: invoice.shipTelephoneNo,
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(6),
-                        child: Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                      ),
+                  DeliveryInfoMailActions(
+                    transactionId: invoice.invoiceId,
+                    transactionType: transactionType,
+                    showMail: showMail,
+                    onInfoTap: () => DeliveryInfoDialog.showForMemo(
+                      context: context,
+                      title: 'Delivery Info · ${invoice.id}',
+                      billingCompanyName: invoice.billingCompanyName,
+                      billingName: invoice.billingName,
+                      billingAddress: invoice.billingAddress,
+                      shippingCompanyName: invoice.shippingCompanyName,
+                      shippingAddress: invoice.shippingAddress,
+                      cityName: invoice.cityName,
+                      stateName: invoice.stateName,
+                      deliverBy: invoice.deliverBy,
+                      deliverAssignBy: invoice.deliverAssignBy,
+                      deliverDate: invoice.deliverDate,
+                      deliveredDate: invoice.deliveredDate,
+                      mailTelephoneNo: invoice.mailTelephoneNo,
+                      shipTelephoneNo: invoice.shipTelephoneNo,
                     ),
                   ),
                 ],
@@ -832,6 +1210,53 @@ class _InvoiceCard extends StatelessWidget {
               const SizedBox(height: 13),
               Row(
                 children: [
+                  if (isJewellery) ...[
+                    Expanded(
+                      child: _InvoiceValue(label: 'Total Pcs', value: pcsValue),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'Total Metal Weight',
+                        value: invoice.totalMetalWeight.toStringAsFixed(2),
+                      ),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'Total Stone Weight',
+                        value: invoice.totalCarat.toStringAsFixed(3),
+                      ),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'Final Amt',
+                        value: _money(finalAmt),
+                        highlight: true,
+                      ),
+                    ),
+                  ] else if (isMixRough) ...[
+                    Expanded(
+                      child: _InvoiceValue(label: 'T. Pcs', value: pcsValue),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'T. CTC',
+                        value: invoice.totalCarat.toStringAsFixed(3),
+                      ),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'Price/CTC',
+                        value: _formatNumber(rate),
+                      ),
+                    ),
+                    Expanded(
+                      child: _InvoiceValue(
+                        label: 'T. Amt',
+                        value: _money(finalAmt),
+                        highlight: true,
+                      ),
+                    ),
+                  ] else ...[
                   Expanded(
                     child: _InvoiceValue(
                       label: 'TotalCts',
@@ -854,6 +1279,7 @@ class _InvoiceCard extends StatelessWidget {
                       highlight: true,
                     ),
                   ),
+                  ],
                   if (isDelivered) ...[
                     Material(
                       color: AppColors.primary.withValues(alpha: 0.09),
@@ -891,6 +1317,11 @@ class _InvoiceCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (showMail)
+                ReceivePartyListRow(
+                  receivePartyName: invoice.receivePartyName,
+                  receivePartyMobileNo: invoice.receivePartyMobileNo,
+                ),
             ],
           ),
         ),
@@ -917,6 +1348,8 @@ class _InvoiceValue extends StatelessWidget {
       children: [
         Text(
           label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: FontFamily.montserratRegular,
             color: AppColors.textSecondary,
