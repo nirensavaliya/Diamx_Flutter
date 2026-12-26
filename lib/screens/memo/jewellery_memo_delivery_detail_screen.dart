@@ -41,6 +41,18 @@ class _JewelleryMemoDeliveryDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  bool get _needsSignatureForPrint {
+    final memo = widget.memo;
+    if (memo != null) return memoPrintNeedsSignature(memo);
+    if (_items.isNotEmpty) {
+      return statusPrintNeedsSignature(
+        status: _items.first.status,
+        isPending: _items.first.isPending,
+      );
+    }
+    return true;
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -83,7 +95,7 @@ class _JewelleryMemoDeliveryDetailScreenState
       tranId: widget.memo?.memoId ?? _items.first.memoId,
       transactionNo: widget.memoNo,
       isMemo: true,
-      showSignatureAction: true,
+      showSignatureAction: _needsSignatureForPrint,
       onBusy: (busy, message) {
         if (!mounted) return;
         setState(() {

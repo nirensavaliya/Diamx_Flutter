@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../models/invoice.dart';
+import '../models/memo.dart';
 import '../models/print_template.dart';
 import '../providers/delivery_print_provider.dart';
 import '../utills/app_colors.dart';
@@ -89,6 +91,40 @@ class DeliveryPrintBottomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Delivered records print without signature, matching Stock detail screens.
+bool memoPrintNeedsSignature(Memo memo) {
+  final raw = memo.memoStatusRaw.trim().toUpperCase();
+  if (raw.contains('DELIVERED')) return false;
+  if (raw.contains('PENDING')) return true;
+  return memo.status == MemoStatus.pending;
+}
+
+/// Delivered records print without signature, matching Stock detail screens.
+bool invoicePrintNeedsSignature(Invoice invoice) {
+  final raw = invoice.orderStatusRaw.trim().toUpperCase();
+  if (raw.contains('DELIVERED')) return false;
+  if (raw.contains('PENDING')) return true;
+  return invoice.status == InvoiceStatus.pending;
+}
+
+/// Fallback when only item/list status is available.
+bool statusPrintNeedsSignature({
+  String status = '',
+  bool? isPending,
+  String deliveredStatusFilter = '',
+}) {
+  final raw = status.trim().toUpperCase();
+  if (raw.contains('DELIVERED')) return false;
+  if (raw.contains('PENDING')) return true;
+
+  final filter = deliveredStatusFilter.trim().toUpperCase();
+  if (filter.contains('DELIVERED')) return false;
+  if (filter.contains('PENDING')) return true;
+
+  if (isPending != null) return isPending;
+  return true;
 }
 
 /// Runs the same print flow as Stock detail screens.

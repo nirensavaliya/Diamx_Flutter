@@ -40,6 +40,21 @@ class _RoughInvoiceDeliveryDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  bool get _needsSignatureForPrint {
+    final items = _items.isNotEmpty
+        ? _items
+        : (widget.item != null
+            ? [widget.item!]
+            : const <RoughInvoiceDeliveryItem>[]);
+    return statusPrintNeedsSignature(
+      deliveredStatusFilter:
+          context.read<InvoiceProvider>().selectedDeliveredStatus,
+      isPending: items.isEmpty
+          ? null
+          : items.any((item) => item.pendingPcs > 0 || item.pendingCts > 0),
+    );
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -82,7 +97,7 @@ class _RoughInvoiceDeliveryDetailScreenState
       tranId: widget.item?.roughSalesId ?? _items.first.roughSalesId,
       transactionNo: widget.saleInvoiceNo,
       isMemo: false,
-      showSignatureAction: true,
+      showSignatureAction: _needsSignatureForPrint,
       onBusy: (busy, message) {
         if (!mounted) return;
         setState(() {
@@ -192,6 +207,7 @@ class _RoughInvoiceDeliveryDetailScreenState
                         padding: const EdgeInsets.only(bottom: 8),
                         child: MixRoughDeliveryItemCard(
                           item: MixRoughDeliveryItemData.fromRoughInvoice(item),
+                          showDiamondAndGrowth: true,
                         ),
                       ),
                     ),

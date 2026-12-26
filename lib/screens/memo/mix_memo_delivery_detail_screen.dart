@@ -40,6 +40,16 @@ class _MixMemoDeliveryDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  bool get _needsSignatureForPrint {
+    final item = widget.item ?? (_items.isNotEmpty ? _items.first : null);
+    if (item == null) return true;
+    final status = item.status.trim().isEmpty ? 'Pending' : item.status;
+    return statusPrintNeedsSignature(
+      status: status,
+      isPending: status.toUpperCase().contains('PENDING'),
+    );
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -81,7 +91,7 @@ class _MixMemoDeliveryDetailScreenState
       tranId: widget.item?.memoId ?? _items.first.memoId,
       transactionNo: widget.memoNo,
       isMemo: true,
-      showSignatureAction: true,
+      showSignatureAction: _needsSignatureForPrint,
       onBusy: (busy, message) {
         if (!mounted) return;
         setState(() {
@@ -191,6 +201,7 @@ class _MixMemoDeliveryDetailScreenState
                         padding: const EdgeInsets.only(bottom: 8),
                         child: MixRoughDeliveryItemCard(
                           item: MixRoughDeliveryItemData.fromMixMemo(item),
+                          showDiamondAndGrowth: true,
                         ),
                       ),
                     ),

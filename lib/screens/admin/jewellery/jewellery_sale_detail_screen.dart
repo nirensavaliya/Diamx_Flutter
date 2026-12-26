@@ -270,8 +270,8 @@ class _JewellerySaleDetailScreenState extends State<JewellerySaleDetailScreen> {
       _Row('Shape', item.shape),
       _Row('Color', item.color),
       _Row('Clarity', item.clarity),
-      _Row('Diamond Type', item.diamondType),
-      _Row('Growth', item.growthType),
+      _Row('D. Type', item.diamondType),
+      _Row('G. Type', item.growthType),
       _Row('Diamond Lab', item.diamondLab),
       _Row('Diamond Size', item.diamondSize),
       _Row('Position', item.diamondPosition),
@@ -280,7 +280,8 @@ class _JewellerySaleDetailScreenState extends State<JewellerySaleDetailScreen> {
       _Row('Total Stone Weight', _ct(item.totalStoneWeight)),
       _Row('Diamond Rate', _money(item.diamondRate)),
       _Row('Stone Cost', _money(item.stoneCost)),
-    ].where((r) => r.value.isNotEmpty).toList();
+    ].where((r) =>
+        r.label == 'D. Type' || r.label == 'G. Type' || r.value.isNotEmpty).toList();
 
     // Amount section
     final amountRows = <_Row>[

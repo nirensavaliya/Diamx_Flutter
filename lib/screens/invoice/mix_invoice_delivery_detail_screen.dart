@@ -40,6 +40,15 @@ class _MixInvoiceDeliveryDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  bool get _needsSignatureForPrint {
+    final item = widget.item ?? (_items.isNotEmpty ? _items.first : null);
+    if (item == null) return true;
+    return statusPrintNeedsSignature(
+      status: item.status,
+      isPending: item.isPending,
+    );
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -82,7 +91,7 @@ class _MixInvoiceDeliveryDetailScreenState
       tranId: widget.item?.mixSalesId ?? _items.first.mixSalesId,
       transactionNo: widget.saleInvoiceNo,
       isMemo: false,
-      showSignatureAction: true,
+      showSignatureAction: _needsSignatureForPrint,
       onBusy: (busy, message) {
         if (!mounted) return;
         setState(() {
@@ -192,6 +201,7 @@ class _MixInvoiceDeliveryDetailScreenState
                         padding: const EdgeInsets.only(bottom: 8),
                         child: MixRoughDeliveryItemCard(
                           item: MixRoughDeliveryItemData.fromMixInvoice(item),
+                          showDiamondAndGrowth: true,
                         ),
                       ),
                     ),

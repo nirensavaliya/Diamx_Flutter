@@ -17,6 +17,7 @@ import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../utills/pdf_file_helper.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_fit_text.dart';
 import '../../widgets/receive_party_fields.dart';
 
 class InvoiceDetailScreen extends StatefulWidget {
@@ -593,16 +594,25 @@ class _OverviewMetric extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: FontFamily.montserratSemiBold,
-            color: highlight ? AppColors.primary : AppColors.textPrimary,
-            fontSize: 9.5,
-          ),
-        ),
+        highlight
+            ? DeliveryFitText(
+                value,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.primary,
+                  fontSize: 9.5,
+                ),
+              )
+            : Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.textPrimary,
+                  fontSize: 9.5,
+                ),
+              ),
       ],
     );
   }

@@ -28,6 +28,7 @@ class MixInvoiceDeliveryItem {
   final String clarity;
   final String shade;
   final String diamondType;
+  final String growthType;
   final String category;
   final String billType;
   final String currencyName;
@@ -63,6 +64,7 @@ class MixInvoiceDeliveryItem {
     required this.clarity,
     required this.shade,
     this.diamondType = '',
+    this.growthType = '',
     this.category = '',
     required this.billType,
     required this.currencyName,
@@ -104,6 +106,9 @@ class MixInvoiceDeliveryItem {
       diamondType: _s(j['Diamond_Type']).isNotEmpty
           ? _s(j['Diamond_Type'])
           : _s(j['DiamondType']),
+      growthType: _s(j['Growth_Type']).isNotEmpty
+          ? _s(j['Growth_Type'])
+          : _s(j['GrowthType']),
       category: _s(j['Category_Name']).isNotEmpty
           ? _s(j['Category_Name'])
           : _s(j['Category']),

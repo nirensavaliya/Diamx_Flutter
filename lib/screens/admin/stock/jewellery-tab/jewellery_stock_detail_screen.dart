@@ -53,13 +53,14 @@ class JewelleryStockDetailScreen extends StatelessWidget {
       _Row('Shape', item.shape),
       _Row('Color', item.color),
       _Row('Clarity', item.clarity),
-      _Row('Diamond Type', item.diamondType),
-      _Row('Growth', item.growthType),
+      _Row('D. Type', item.diamondType),
+      _Row('G. Type', item.growthType),
       _Row('Stone Pcs', item.stonePcs > 0 ? '${item.stonePcs}' : ''),
       _Row('Stone Weight', _ct(item.stoneWeight)),
       _Row('Diamond Rate', _money(item.diamondRate)),
       _Row('Stone Cost', _money(item.stoneCost)),
-    ].where((r) => r.value.isNotEmpty).toList();
+    ].where((r) =>
+        r.label == 'D. Type' || r.label == 'G. Type' || r.value.isNotEmpty).toList();
 
     final priceRows = <_Row>[
       _Row('Metal Amount', _money(item.metalAmt + item.extraMetalAmt)),

@@ -55,9 +55,9 @@ class AppPermissions {
       enabledTransactionModules.isNotEmpty;
 
   static List<TxnTab> get stockTabs => [
-        if (stock && stockSale) const TxnTab(id: tabSale, label: 'Sales'),
-        if (stock && stockMemo) const TxnTab(id: tabMemo, label: 'Memo'),
-        if (stock && stockHold) const TxnTab(id: tabHold, label: 'Hold'),
+   if (stock && stockMemo) const TxnTab(id: tabMemo, label: 'Memo'),
+    if (stock && stockSale) const TxnTab(id: tabSale, label: 'Sale'),
+    if (stock && stockHold) const TxnTab(id: tabHold, label: 'Hold'),
       ];
 
   static List<TxnTab> get jewelleryTabs => [
@@ -76,7 +76,7 @@ class AppPermissions {
 
   static List<TxnTab> get roughTabs => [
         if (rough && roughMemo) const TxnTab(id: tabMemo, label: 'Memo'),
-        if (rough && roughSale) const TxnTab(id: tabSale, label: 'Sale'),
+        if (rough && roughSale) const TxnTab(id: tabSale, label: 'Sale Invoice'),
       ];
 
   static List<TxnTab> tabsForModule(String moduleId) {

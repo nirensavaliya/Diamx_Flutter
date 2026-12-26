@@ -20,7 +20,9 @@ class RoughMemoDeliveryItem {
   final String color;
   final String clarity;
   final String diamondType;
+  final String growthType;
   final String sellerName;
+  final String deliveredStatus;
   final int totalPcs;
   final double totalCts;
   final double totalRate;
@@ -53,7 +55,9 @@ class RoughMemoDeliveryItem {
     this.color = '',
     this.clarity = '',
     this.diamondType = '',
+    this.growthType = '',
     required this.sellerName,
+    this.deliveredStatus = '',
     required this.totalPcs,
     required this.totalCts,
     required this.totalRate,
@@ -90,7 +94,15 @@ class RoughMemoDeliveryItem {
       diamondType: _s(j['Diamond_Type']).isNotEmpty
           ? _s(j['Diamond_Type'])
           : _s(j['DiamondType']),
-      sellerName: _s(j['Seller_Name']),
+      growthType: _s(j['Growth_Type']).isNotEmpty
+          ? _s(j['Growth_Type'])
+          : _s(j['GrowthType']),
+      sellerName: _s(j['Seller_Name']).isNotEmpty
+          ? _s(j['Seller_Name'])
+          : _s(j['Party_Name']),
+      deliveredStatus: _s(j['Delivered_Status']).isNotEmpty
+          ? _s(j['Delivered_Status'])
+          : _s(j['DeliveredStatus']),
       totalPcs: _i(j['Total_Pcs']),
       totalCts: _d(j['Total_Cts']),
       totalRate: _d(j['Total_Rate']),
@@ -111,4 +123,15 @@ class RoughMemoDeliveryItem {
   double get displayRate =>
       pendingPricePerCts != 0 ? pendingPricePerCts : totalPrice;
   double get displayAmt => pendingAmt != 0 ? pendingAmt : totalAmt;
+  String get statusLabel {
+    final raw = deliveredStatus.trim();
+    if (raw.isEmpty) return '';
+    return raw[0].toUpperCase() + raw.substring(1).toLowerCase();
+  }
+
+  bool get isPending {
+    final raw = deliveredStatus.trim().toUpperCase();
+    if (raw.contains('DELIVERED')) return false;
+    return true;
+  }
 }

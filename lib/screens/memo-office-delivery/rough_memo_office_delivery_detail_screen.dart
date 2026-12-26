@@ -41,6 +41,18 @@ class _RoughMemoOfficeDeliveryDetailScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  bool get _needsSignatureForPrint {
+    final memo = widget.memo;
+    if (memo != null) return memoPrintNeedsSignature(memo);
+    return statusPrintNeedsSignature(
+      deliveredStatusFilter:
+          context.read<MemoOfficeDeliveryProvider>().selectedDeliveredStatus,
+      isPending: _items.isEmpty
+          ? null
+          : _items.any((item) => item.pendingPcs > 0 || item.pendingCts > 0),
+    );
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -83,7 +95,7 @@ class _RoughMemoOfficeDeliveryDetailScreenState
       tranId: widget.memo?.memoId ?? _items.first.memoId,
       transactionNo: widget.memoNo,
       isMemo: true,
-      showSignatureAction: true,
+      showSignatureAction: _needsSignatureForPrint,
       onBusy: (busy, message) {
         if (!mounted) return;
         setState(() {
@@ -196,6 +208,7 @@ class _RoughMemoOfficeDeliveryDetailScreenState
                         padding: const EdgeInsets.only(bottom: 8),
                         child: MixRoughDeliveryItemCard(
                           item: MixRoughDeliveryItemData.fromRoughMemo(item),
+                          showDiamondAndGrowth: true,
                         ),
                       ),
                     ),

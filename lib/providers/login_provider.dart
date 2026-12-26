@@ -230,6 +230,18 @@ class LoginProvider extends ChangeNotifier {
       }
 
       await _saveLoginSession(response.result!);
+      final departments = response.result!.departmentList;
+      debugPrint('Login DepartmentList count=${departments.length}');
+      for (final department in departments) {
+        debugPrint(
+          'Login Department → id=${department.departmentId}, '
+          'name=${department.departmentName}, '
+          'code=${department.deptCode}, '
+          'branch=${department.branchId} ${department.branchName}, '
+          'default=${department.isDefault}, '
+          'mfg=${department.mfgDeptId}',
+        );
+      }
       await _loadFormPermissions(
         loginUser: response.result!.login,
         productId: productId,

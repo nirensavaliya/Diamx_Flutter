@@ -169,6 +169,7 @@ class MemoProvider extends ChangeNotifier {
       _filteredJewellery.fold(0.0, (s, e) => s + e.totalMetalWeight);
   double get _mTotalAmt => _filteredMix.fold(0.0, (s, e) => s + e.finalAmt);
   double get _mTotalCts => _filteredMix.fold(0.0, (s, e) => s + e.cts);
+  double get _mTotalPcs => _filteredMix.fold(0.0, (s, e) => s + e.pcs);
   double get _mPricePerCts => _weightedPricePerCts(
         _filteredMix,
         (e) => e.pricePerCts,
@@ -178,6 +179,8 @@ class MemoProvider extends ChangeNotifier {
       _filteredRough.fold(0.0, (s, e) => s + e.displayAmt);
   double get _rTotalCts =>
       _filteredRough.fold(0.0, (s, e) => s + e.totalCts);
+  double get _rTotalPcs =>
+      _filteredRough.fold(0.0, (s, e) => s + e.totalPcs);
   double get _rPricePerCts => _weightedPricePerCts(
         _filteredRough,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
@@ -203,6 +206,12 @@ class MemoProvider extends ChangeNotifier {
     if (isMix) return _mTotalCts;
     if (isRough) return _rTotalCts;
     return _totalCts;
+  }
+
+  double get summaryPcs {
+    if (isMix) return _mTotalPcs;
+    if (isRough) return _rTotalPcs;
+    return _totalPcs;
   }
 
   double get summaryMetalWeight => isJewellery ? _jTotalMetalWeight : 0;
@@ -760,7 +769,7 @@ class MemoProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 1,
+        'Type': 2,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -980,6 +989,7 @@ class MemoProvider extends ChangeNotifier {
 
   Future<List<MixMemoDeliveryItem>> _fetchMixMemoDelivery({
     required String tranNo,
+    int type = 1,
     int pageNum = 0,
     int pageSize = 0,
     String formType = 'Mix Memo Issue',
@@ -997,7 +1007,7 @@ class MemoProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 1,
+        'Type': type,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -1118,11 +1128,12 @@ class MemoProvider extends ChangeNotifier {
     if (tranNo.isEmpty) {
       throw StateError('Memo number is required');
     }
-    return _fetchMixMemoDelivery(tranNo: tranNo);
+    return _fetchMixMemoDelivery(tranNo: tranNo, type: 2);
   }
 
   Future<List<RoughMemoDeliveryItem>> _fetchRoughMemoDelivery({
     required String tranNo,
+    int type = 1,
     int pageNum = 0,
     int pageSize = 0,
     String formType = 'Rough Memo Issue',
@@ -1140,7 +1151,7 @@ class MemoProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 0,
+        'Type': type,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -1274,7 +1285,7 @@ class MemoProvider extends ChangeNotifier {
     if (tranNo.isEmpty) {
       throw StateError('Memo number is required');
     }
-    return _fetchRoughMemoDelivery(tranNo: tranNo);
+    return _fetchRoughMemoDelivery(tranNo: tranNo, type: 2);
   }
 
   @override

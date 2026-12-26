@@ -138,6 +138,7 @@ class InvoiceProvider extends ChangeNotifier {
       _filteredJewellery.fold(0.0, (s, e) => s + e.totalMetalWeight);
   double get _mTotalAmt => _filteredMix.fold(0.0, (s, e) => s + e.finalAmt);
   double get _mTotalCts => _filteredMix.fold(0.0, (s, e) => s + e.cts);
+  double get _mTotalPcs => _filteredMix.fold(0.0, (s, e) => s + e.pcs);
   double get _mPricePerCts => _weightedPricePerCts(
         _filteredMix,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
@@ -146,6 +147,7 @@ class InvoiceProvider extends ChangeNotifier {
   double get _rTotalAmt =>
       _filteredRough.fold(0.0, (s, e) => s + e.displayAmt);
   double get _rTotalCts => _filteredRough.fold(0.0, (s, e) => s + e.cts);
+  double get _rTotalPcs => _filteredRough.fold(0.0, (s, e) => s + e.pcs);
   double get _rPricePerCts => _weightedPricePerCts(
         _filteredRough,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
@@ -171,6 +173,12 @@ class InvoiceProvider extends ChangeNotifier {
     if (isMix) return _mTotalCts;
     if (isRough) return _rTotalCts;
     return _totalCts;
+  }
+
+  double get summaryPcs {
+    if (isMix) return _mTotalPcs;
+    if (isRough) return _rTotalPcs;
+    return _totalPcs;
   }
 
   double get summaryMetalWeight => isJewellery ? _jTotalMetalWeight : 0;
@@ -762,7 +770,7 @@ class InvoiceProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 0,
+        'Type': 2,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -987,6 +995,7 @@ class InvoiceProvider extends ChangeNotifier {
 
   Future<List<MixInvoiceDeliveryItem>> _fetchMixInvoiceDelivery({
     required String tranNo,
+    int type = 1,
     int pageNum = 0,
     int pageSize = 0,
     String formType = 'Mix Sales Invoice',
@@ -1004,7 +1013,7 @@ class InvoiceProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 0,
+        'Type': type,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -1130,11 +1139,12 @@ class InvoiceProvider extends ChangeNotifier {
     if (tranNo.isEmpty) {
       throw StateError('Invoice number is required');
     }
-    return _fetchMixInvoiceDelivery(tranNo: tranNo);
+    return _fetchMixInvoiceDelivery(tranNo: tranNo, type: 2);
   }
 
   Future<List<RoughInvoiceDeliveryItem>> _fetchRoughInvoiceDelivery({
     required String tranNo,
+    int type = 1,
     int pageNum = 0,
     int pageSize = 0,
     String formType = 'Rough Sale Invoice',
@@ -1152,7 +1162,7 @@ class InvoiceProvider extends ChangeNotifier {
     final requestData = {
       'login': loginUser.toJson(),
       'filters': {
-        'Type': 0,
+        'Type': type,
         'Tran_No': tranNo,
         'PartyIDs': _selectedParty?.ledgerId.toString() ?? '',
         'DeliveredStatus': deliveredStatusForApi,
@@ -1290,7 +1300,7 @@ class InvoiceProvider extends ChangeNotifier {
     if (tranNo.isEmpty) {
       throw StateError('Invoice number is required');
     }
-    return _fetchRoughInvoiceDelivery(tranNo: tranNo);
+    return _fetchRoughInvoiceDelivery(tranNo: tranNo, type: 2);
   }
 
   @override

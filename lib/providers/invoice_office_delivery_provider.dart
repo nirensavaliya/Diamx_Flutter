@@ -136,6 +136,8 @@ ScrollController cOntroller = ScrollController();
       );
   double _moduleCts(List<Invoice> rows) =>
       rows.fold(0.0, (s, e) => s + e.totalCarat);
+  double _modulePcs(List<Invoice> rows) =>
+      rows.fold(0.0, (s, e) => s + e.totalPcs);
   double _modulePricePerCts(List<Invoice> rows) => _weightedPricePerCts(
         rows,
         (e) => e.averageRate,
@@ -163,6 +165,12 @@ ScrollController cOntroller = ScrollController();
     if (isMix) return _moduleCts(_filteredMix);
     if (isRough) return _moduleCts(_filteredRough);
     return _totalCts;
+  }
+
+  double get summaryPcs {
+    if (isMix) return _modulePcs(_filteredMix);
+    if (isRough) return _modulePcs(_filteredRough);
+    return _totalPcs;
   }
 
   double get summaryMetalWeight =>

@@ -21,7 +21,9 @@ class RoughInvoiceDeliveryItem {
   final String color;
   final String clarity;
   final String diamondType;
+  final String growthType;
   final String sellerName;
+  final String deliveredStatus;
   final int pcs;
   final double cts;
   final double perCtsPrice;
@@ -55,7 +57,9 @@ class RoughInvoiceDeliveryItem {
     this.color = '',
     this.clarity = '',
     this.diamondType = '',
+    this.growthType = '',
     required this.sellerName,
+    this.deliveredStatus = '',
     required this.pcs,
     required this.cts,
     required this.perCtsPrice,
@@ -93,9 +97,17 @@ class RoughInvoiceDeliveryItem {
       diamondType: _s(j['Diamond_Type']).isNotEmpty
           ? _s(j['Diamond_Type'])
           : _s(j['DiamondType']),
-      sellerName: _s(j['Seller_Name']),
-      pcs: _i(j['Pcs']),
-      cts: _d(j['Cts']),
+      growthType: _s(j['Growth_Type']).isNotEmpty
+          ? _s(j['Growth_Type'])
+          : _s(j['GrowthType']),
+      sellerName: _s(j['Seller_Name']).isNotEmpty
+          ? _s(j['Seller_Name'])
+          : _s(j['Party_Name']),
+      deliveredStatus: _s(j['Delivered_Status']).isNotEmpty
+          ? _s(j['Delivered_Status'])
+          : _s(j['DeliveredStatus']),
+      pcs: _i(j['Pcs']) != 0 ? _i(j['Pcs']) : _i(j['Total_Pcs']),
+      cts: _d(j['Cts']) != 0 ? _d(j['Cts']) : _d(j['Total_Cts']),
       perCtsPrice: _d(j['PerCts_Price']),
       pricePerCts: _d(j['Price_Per_Cts']) != 0
           ? _d(j['Price_Per_Cts'])
@@ -119,4 +131,15 @@ class RoughInvoiceDeliveryItem {
   double get displayAmt => pendingAmt != 0 ? pendingAmt : totalAmt;
   String get displayLot =>
       lotName.isNotEmpty ? lotName : (mainLotNo.isNotEmpty ? mainLotNo : rejeCateName);
+  String get statusLabel {
+    final raw = deliveredStatus.trim();
+    if (raw.isEmpty) return '';
+    return raw[0].toUpperCase() + raw.substring(1).toLowerCase();
+  }
+
+  bool get isPending {
+    final raw = deliveredStatus.trim().toUpperCase();
+    if (raw.contains('DELIVERED')) return false;
+    return true;
+  }
 }

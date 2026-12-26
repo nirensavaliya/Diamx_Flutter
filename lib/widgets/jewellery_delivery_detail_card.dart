@@ -7,6 +7,7 @@ import '../models/memo.dart';
 import '../utills/app_colors.dart';
 import '../utills/app_font.dart';
 import '../utills/app_images.dart';
+import 'delivery_fit_text.dart';
 
 class JewelleryDeliveryHeaderData {
   const JewelleryDeliveryHeaderData({
@@ -90,38 +91,38 @@ class JewelleryDeliveryItemData {
   const JewelleryDeliveryItemData({
     required this.name,
     required this.jewelleryNo,
+    required this.styleNo,
     required this.type,
     required this.subType,
-    required this.totalStoneWeight,
-    required this.totalMetalWeight,
-    required this.weight,
-    required this.shape,
-    required this.clarity,
+    required this.metalWeight,
+    required this.grossWeight,
+    required this.diamondPcs,
+    required this.diamondWeight,
     required this.amount,
   });
 
   final String name;
   final String jewelleryNo;
+  final String styleNo;
   final String type;
   final String subType;
-  final double totalStoneWeight;
-  final double totalMetalWeight;
-  final double weight;
-  final String shape;
-  final String clarity;
+  final double metalWeight;
+  final double grossWeight;
+  final int diamondPcs;
+  final double diamondWeight;
   final double amount;
 
   factory JewelleryDeliveryItemData.fromMemo(JewelleryMemoItem item) {
     return JewelleryDeliveryItemData(
       name: item.name,
       jewelleryNo: item.jewelleryNo,
+      styleNo: item.styleNo,
       type: item.type,
       subType: item.subType,
-      totalStoneWeight: item.displayStoneWeight,
-      totalMetalWeight: item.displayMetalWeight,
-      weight: item.displayWeight,
-      shape: item.diamondShape,
-      clarity: item.diamondClarity,
+      metalWeight: item.displayMetalWeight,
+      grossWeight: item.totalMetalGrossWeight,
+      diamondPcs: item.stonePcs,
+      diamondWeight: item.displayStoneWeight,
       amount: item.displayAmt,
     );
   }
@@ -130,13 +131,13 @@ class JewelleryDeliveryItemData {
     return JewelleryDeliveryItemData(
       name: item.name,
       jewelleryNo: item.jewelleryNo,
+      styleNo: item.styleNo,
       type: item.type,
       subType: item.subType,
-      totalStoneWeight: item.displayStoneWeight,
-      totalMetalWeight: item.displayMetalWeight,
-      weight: item.displayWeight,
-      shape: item.diamondShape,
-      clarity: item.diamondClarity,
+      metalWeight: item.displayMetalWeight,
+      grossWeight: item.totalMetalGrossWeight,
+      diamondPcs: item.stonePcs,
+      diamondWeight: item.displayStoneWeight,
       amount: item.displayAmt,
     );
   }
@@ -330,19 +331,25 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fields = <(String, bool)>[
-      if (item.type.trim().isNotEmpty) (item.type.trim(), false),
-      if (item.subType.trim().isNotEmpty) (item.subType.trim(), false),
-      if (item.weight > 0) ('${item.weight.toStringAsFixed(2)} g', true),
-      if (item.totalMetalWeight > 0)
-        ('${item.totalMetalWeight.toStringAsFixed(2)} g', true),
-    ];
-    final name = item.name.trim();
-    final carat = item.totalStoneWeight > 0
-        ? '${item.totalStoneWeight.toStringAsFixed(3)} ct'
-        : '';
     final amount = item.amount > 0 ? _money(item.amount) : '';
-    final showCaratAmt = carat.isNotEmpty || amount.isNotEmpty;
+    final rows = <List<(String, String)>>[
+      [
+        ('Jewellery No', _text(item.jewelleryNo)),
+        ('Style No', _text(item.styleNo)),
+      ],
+      [
+        ('Type', _text(item.type)),
+        ('Sub Type', _text(item.subType)),
+      ],
+      [
+        ('M. Weight', _gram(item.metalWeight)),
+        ('G. Weight', _gram(item.grossWeight)),
+      ],
+      [
+        ('D. Pcs', item.diamondPcs > 0 ? '${item.diamondPcs}' : '-'),
+        ('D. Weight', _carat(item.diamondWeight)),
+      ],
+    ];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -361,74 +368,47 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (name.isNotEmpty)
-            Text(
-              name,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: AppColors.textPrimary,
-                fontSize: 13,
-                height: 1.3,
-              ),
-            ),
-          if (name.isNotEmpty && (fields.isNotEmpty || showCaratAmt))
-            const SizedBox(height: 8),
-          for (var i = 0; i < fields.length; i += 2) ...[
+          _field('J. Name', _text(item.name)),
+          const SizedBox(height: 6),
+          for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const SizedBox(height: 6),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: _value(fields[i].$1, bold: fields[i].$2)),
+                Expanded(child: _field(rows[i][0].$1, rows[i][0].$2)),
                 const SizedBox(width: 8),
-                Expanded(
-                  child: i + 1 < fields.length
-                      ? _value(fields[i + 1].$1, bold: fields[i + 1].$2)
-                      : const SizedBox.shrink(),
-                ),
+                Expanded(child: _field(rows[i][1].$1, rows[i][1].$2)),
               ],
             ),
           ],
-          if (showCaratAmt) ...[
-            if (fields.isNotEmpty) const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: carat.isNotEmpty
-                      ? _value(carat, bold: true)
-                      : const SizedBox.shrink(),
+          if (amount.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Amt: ',
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratMedium,
+                        color: AppColors.textSecondary,
+                        fontSize: 11,
+                        height: 1.3,
+                      ),
+                    ),
+                    TextSpan(
+                      text: amount,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratBold,
+                        color: AppColors.primary,
+                        fontSize: 13,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: amount.isNotEmpty
-                      ? Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'Amt: ',
-                                style: TextStyle(
-                                  fontFamily: FontFamily.montserratMedium,
-                                  color: AppColors.textSecondary,
-                                  fontSize: 11,
-                                  height: 1.3,
-                                ),
-                              ),
-                              TextSpan(
-                                text: amount,
-                                style: TextStyle(
-                                  fontFamily: FontFamily.montserratBold,
-                                  color: AppColors.primary,
-                                  fontSize: 13,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                          textAlign: TextAlign.right,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+              ),
             ),
           ],
         ],
@@ -436,18 +416,45 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
     );
   }
 
-  Widget _value(String value, {bool bold = false}) {
-    return Text(
-      value,
-      style: TextStyle(
-        fontFamily:
-            bold ? FontFamily.montserratSemiBold : FontFamily.montserratMedium,
-        color: AppColors.textPrimary,
-        fontSize: 11,
-        height: 1.3,
+  Widget _field(String label, String value) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: TextStyle(
+              fontFamily: FontFamily.montserratMedium,
+              color: AppColors.textSecondary,
+              fontSize: 10.5,
+              height: 1.3,
+            ),
+          ),
+          TextSpan(
+            text: value,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratSemiBold,
+              color: AppColors.textPrimary,
+              fontSize: 11,
+              height: 1.3,
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+String _text(String value) {
+  final text = value.trim();
+  return text.isEmpty ? '-' : text;
+}
+
+String _gram(double value) {
+  return value > 0 ? '${value.toStringAsFixed(2)} g' : '-';
+}
+
+String _carat(double value) {
+  return value > 0 ? '${value.toStringAsFixed(3)} ct' : '-';
 }
 
 class _Metric extends StatelessWidget {
@@ -477,16 +484,25 @@ class _Metric extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: FontFamily.montserratSemiBold,
-            color: highlight ? AppColors.primary : AppColors.textPrimary,
-            fontSize: 10.5,
-          ),
-        ),
+        highlight
+            ? DeliveryFitText(
+                value,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.primary,
+                  fontSize: 10.5,
+                ),
+              )
+            : Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.textPrimary,
+                  fontSize: 10.5,
+                ),
+              ),
       ],
     );
   }

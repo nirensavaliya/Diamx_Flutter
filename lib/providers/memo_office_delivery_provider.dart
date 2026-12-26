@@ -134,6 +134,8 @@ class MemoOfficeDeliveryProvider extends ChangeNotifier {
       );
   double get _mTotalCts =>
       _filteredMixMemos.fold(0.0, (s, e) => s + e.totalCarat);
+  double get _mTotalPcs =>
+      _filteredMixMemos.fold(0.0, (s, e) => s + e.totalPcs);
   double get _mPricePerCts => _weightedPricePerCts(
         _filteredMixMemos,
         (e) => e.ppc,
@@ -145,6 +147,8 @@ class MemoOfficeDeliveryProvider extends ChangeNotifier {
       );
   double get _rTotalCts =>
       _filteredRoughMemos.fold(0.0, (s, e) => s + e.totalCarat);
+  double get _rTotalPcs =>
+      _filteredRoughMemos.fold(0.0, (s, e) => s + e.totalPcs);
   double get _rPricePerCts => _weightedPricePerCts(
         _filteredRoughMemos,
         (e) => e.ppc,
@@ -170,6 +174,12 @@ class MemoOfficeDeliveryProvider extends ChangeNotifier {
     if (isMix) return _mTotalCts;
     if (isRough) return _rTotalCts;
     return _totalCts;
+  }
+
+  double get summaryPcs {
+    if (isMix) return _mTotalPcs;
+    if (isRough) return _rTotalPcs;
+    return _totalPcs;
   }
 
   double get summaryMetalWeight => isJewellery ? _jTotalMetalWeight : 0;

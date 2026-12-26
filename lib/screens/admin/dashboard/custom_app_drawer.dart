@@ -64,7 +64,9 @@ class CustomAppDrawer extends StatelessWidget {
     final branchName = branchSession.branchName.isNotEmpty
         ? branchSession.branchName
         : (loginUser?.branchName.trim() ?? '');
-    final departmentName = loginUser?.departmentName.trim() ?? '';
+    final departmentName = branchSession.departmentName.isNotEmpty
+        ? branchSession.departmentName
+        : (loginUser?.departmentName.trim() ?? '');
     final yearName = loginUser?.yearName.trim() ?? '';
     final companyName = loginUser?.companyName.trim() ?? '';
 
@@ -310,25 +312,20 @@ class CustomAppDrawer extends StatelessWidget {
                       : 'Select Branch',
                 ),
 
-                if (departmentName.isNotEmpty || yearName.isNotEmpty) ...[
+                const SizedBox(height: 4),
+
+                _departmentSelector(
+                  context,
+                  departmentName: departmentName.isNotEmpty
+                      ? departmentName
+                      : 'Select Department',
+                ),
+
+                if (yearName.isNotEmpty) ...[
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      if (departmentName.isNotEmpty)
-                        Expanded(
-                          child: _headerMetaRow(
-                            icon: Icons.business_center_outlined,
-                            label: departmentName,
-                          ),
-                        ),
-                      if (yearName.isNotEmpty)
-                        Expanded(
-                          child: _headerMetaRow(
-                            icon: Icons.calendar_today_outlined,
-                            label: yearName,
-                          ),
-                        ),
-                    ],
+                  _headerMetaRow(
+                    icon: Icons.calendar_today_outlined,
+                    label: yearName,
                   ),
                 ] else if (showFallback) ...[
                   const SizedBox(height: 4),
@@ -391,6 +388,157 @@ class CustomAppDrawer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _departmentSelector(
+    BuildContext context, {
+    required String departmentName,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openDepartmentPicker(context),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Icon(
+                Icons.business_center_outlined,
+                size: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  departmentName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 10,
+                    color: Colors.white.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDepartmentPicker(BuildContext context) async {
+    final session = context.read<BranchSessionProvider>();
+    session.reloadFromStorage();
+    final departments = session.departmentsForPicker();
+    if (departments.isEmpty) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: 'No departments found',
+        isSuccess: false,
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<LoginDepartment>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select Department (${departments.length})',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheetContext).size.height * 0.7,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: departments.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final department = departments[index];
+                      final isSelected =
+                          department.departmentId == session.departmentId;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          department.departmentName.trim().isNotEmpty
+                              ? department.departmentName.trim()
+                              : department.deptCode,
+                          style: TextStyle(
+                            fontFamily: isSelected
+                                ? FontFamily.montserratSemiBold
+                                : FontFamily.montserratMedium,
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: department.deptCode.trim().isEmpty
+                            ? null
+                            : Text(
+                                department.deptCode,
+                                style: TextStyle(
+                                  fontFamily: FontFamily.montserratRegular,
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(sheetContext, department),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || !context.mounted) return;
+    if (selected.departmentId == session.departmentId) return;
+
+    final changed = await session.changeDepartment(selected);
+    if (!context.mounted) return;
+    Utils().showToast(
+      context: context,
+      title: changed ? 'Success' : 'Error',
+      message: changed
+          ? 'Department changed to ${selected.departmentName}'
+          : 'Unable to change department',
+      isSuccess: changed,
     );
   }
 

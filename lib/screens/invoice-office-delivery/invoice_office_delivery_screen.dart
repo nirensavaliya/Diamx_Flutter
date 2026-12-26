@@ -17,8 +17,9 @@ import '../../widgets/app_list_shimmer.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/app_pdf_preview_dialog.dart';
 import '../../widgets/delivery_info_dialog.dart';
+import '../../widgets/delivery_list_filter.dart';
+import '../../widgets/delivery_fit_text.dart';
 import '../../widgets/delivery_list_mail_action.dart';
-import '../../widgets/searchable_party_picker.dart';
 import 'jewellery_invoice_office_delivery_detail_screen.dart';
 import 'mix_invoice_office_delivery_detail_screen.dart';
 import 'rough_invoice_office_delivery_detail_screen.dart';
@@ -155,6 +156,52 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
     }
   }
 
+  Future<void> _openFilters(InvoiceOfficeDeliveryProvider provider) {
+    final searchHint = provider.isJewellery
+        ? 'Search jewellery invoice'
+        : provider.isMix
+            ? 'Search mix invoice'
+            : provider.isRough
+                ? 'Search rough invoice'
+                : 'Search invoice or customer';
+    return showDeliveryListFilterSheet(
+      context: context,
+      listenable: provider,
+      selectedStatus: provider.selectedDeliveredStatus,
+      statusOptions: InvoiceOfficeDeliveryProvider.deliveredStatusOptions,
+      selectedParty: provider.selectedParty,
+      parties: () => provider.parties,
+      isPartiesLoading: () => provider.isPartiesLoading,
+      partiesError: () => provider.partiesError,
+      searchText: provider.searchController.text,
+      searchHint: searchHint,
+      onApply: ({required status, required party, required search}) {
+        return applyDeliveryListFilters(
+          searchController: provider.searchController,
+          currentParty: provider.selectedParty,
+          currentStatus: provider.selectedDeliveredStatus,
+          status: status,
+          party: party,
+          search: search,
+          selectParty: provider.selectParty,
+          selectStatus: provider.selectDeliveredStatus,
+        );
+      },
+      onReset: () {
+        return applyDeliveryListFilters(
+          searchController: provider.searchController,
+          currentParty: provider.selectedParty,
+          currentStatus: provider.selectedDeliveredStatus,
+          status: 'PENDING',
+          party: null,
+          search: '',
+          selectParty: provider.selectParty,
+          selectStatus: provider.selectDeliveredStatus,
+        );
+      },
+    );
+  }
+
   String? _listLoaderMessage(InvoiceOfficeDeliveryProvider provider) {
     if (_downloadingInvoiceId != null) return 'Downloading PDF...';
     if (provider.isPartiesLoading) return 'Loading parties...';
@@ -269,6 +316,19 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
             ),
           ],
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: DeliveryListFilterAppBarButton(
+              badge: deliveryListFilterBadge(
+                selectedStatus: provider.selectedDeliveredStatus,
+                selectedParty: provider.selectedParty,
+                searchText: provider.searchController.text,
+              ),
+              onTap: () => _openFilters(provider),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -354,90 +414,6 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
                                 child: Column(
                                   children: [
                                     _SummarySection(provider: provider),
-                                    const SizedBox(height: 20),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: _DeliveredStatusDropdown(
-                                            provider: provider,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        SizedBox(
-                                          width: 150,
-                                          child: _InvoicePartyDropdown(
-                                            provider: provider,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        borderRadius:
-                                            BorderRadius.circular(17),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: AppColors.primaryDark
-                                                .withValues(alpha: 0.07),
-                                            blurRadius: 16,
-                                            offset: const Offset(0, 7),
-                                          ),
-                                        ],
-                                      ),
-                                      child: TextField(
-                                        controller: provider.searchController,
-                                        style: TextStyle(
-                                          fontFamily:
-                                              FontFamily.montserratMedium,
-                                          color: AppColors.textPrimary,
-                                          fontSize: 13,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: isJewellery
-                                              ? 'Search jewellery invoice'
-                                              : isMix
-                                                  ? 'Search mix invoice'
-                                                  : isRough
-                                                      ? 'Search rough invoice'
-                                                      : 'Search invoice or customer',
-                                          hintStyle: TextStyle(
-                                            fontFamily:
-                                                FontFamily.montserratRegular,
-                                            color: AppColors.textSecondary,
-                                            fontSize: 11.5,
-                                          ),
-                                          prefixIcon: const Icon(
-                                            Icons.search_rounded,
-                                            color: AppColors.primary,
-                                          ),
-                                          filled: true,
-                                          fillColor: AppColors.surface,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                            vertical: 16,
-                                          ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(17),
-                                            borderSide: BorderSide(
-                                              color: AppColors.secondary
-                                                  .withValues(alpha: 0.8),
-                                            ),
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(17),
-                                            borderSide: const BorderSide(
-                                              color: AppColors.primary,
-                                              width: 1.4,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
                                     const SizedBox(height: 24),
                                     Row(
                                       children: [
@@ -735,101 +711,6 @@ class _InvoiceOfficeDeliveryScreenState extends State<InvoiceOfficeDeliveryScree
   }
 }
 
-class _InvoicePartyDropdown extends StatelessWidget {
-  const _InvoicePartyDropdown({required this.provider});
-
-  final InvoiceOfficeDeliveryProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    return SearchablePartyPicker(
-      parties: provider.parties,
-      selectedParty: provider.selectedParty,
-      isLoading: provider.isPartiesLoading,
-      errorText: provider.partiesError,
-      hintText: 'Party',
-      onChanged: provider.selectParty,
-    );
-  }
-}
-
-class _DeliveredStatusDropdown extends StatelessWidget {
-  const _DeliveredStatusDropdown({required this.provider});
-
-  final InvoiceOfficeDeliveryProvider provider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryDark.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: DropdownButtonFormField<String>(
-        key: ValueKey(provider.selectedDeliveredStatus),
-        initialValue: provider.selectedDeliveredStatus,
-        isExpanded: true,
-        icon: const Icon(
-          Icons.keyboard_arrow_down_rounded,
-          color: AppColors.primary,
-          size: 20,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Status',
-          filled: true,
-          fillColor: AppColors.surface,
-          prefixIcon: const Icon(
-            Icons.filter_list_rounded,
-            color: AppColors.primary,
-            size: 18,
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 14,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(17),
-            borderSide: BorderSide(
-              color: AppColors.secondary.withValues(alpha: 0.8),
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(17),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
-          ),
-        ),
-        items: InvoiceOfficeDeliveryProvider.deliveredStatusOptions
-            .map(
-              (status) => DropdownMenuItem<String>(
-                value: status,
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    fontFamily: FontFamily.montserratMedium,
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            )
-            .toList(),
-        onChanged: provider.isListLoading
-            ? null
-            : (status) {
-                if (status == null) return;
-                provider.selectDeliveredStatus(status);
-              },
-      ),
-    );
-  }
-}
-
 class _SummarySection extends StatelessWidget {
   const _SummarySection({required this.provider});
 
@@ -844,7 +725,7 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Count',
+                  label: 'Memo',
                   value: provider.summaryCount.toString(),
                   color: AppColors.accentDark,
                 ),
@@ -864,7 +745,7 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Metal Weight',
+                  label: 'M. Weight',
                   value: _formatNumber(provider.summaryMetalWeight),
                   color: AppColors.primaryDark,
                 ),
@@ -872,7 +753,7 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Stone Weight',
+                  label: 'S. Weight',
                   value: _formatNumber(provider.summaryStoneWeight),
                   color: AppColors.accent,
                 ),
@@ -890,7 +771,7 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Count',
+                  label: 'Memo',
                   value: provider.summaryCount.toString(),
                   color: AppColors.accentDark,
                 ),
@@ -900,6 +781,8 @@ class _SummarySection extends StatelessWidget {
                 child: _SummaryChip(
                   label: 'Total CTC',
                   value: _formatNumber(provider.summaryCts),
+                  secondaryLabel: 'Total Pcs',
+                  secondaryValue: _formatNumber(provider.summaryPcs),
                   color: AppColors.accent,
                 ),
               ),
@@ -910,17 +793,17 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Amt',
-                  value: _formatNumber(provider.summaryAmt),
-                  color: AppColors.success,
+                  label: 'PPC',
+                  value: _formatNumber(provider.summaryPricePerCts),
+                  color: AppColors.primaryDark,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Price Per Cts',
-                  value: _formatNumber(provider.summaryPricePerCts),
-                  color: AppColors.primaryDark,
+                  label: 'Total Amt',
+                  value: _formatNumber(provider.summaryAmt),
+                  color: AppColors.success,
                 ),
               ),
             ],
@@ -935,7 +818,7 @@ class _SummarySection extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryChip(
-                label: 'Count',
+                label: 'Memo',
                 value: provider.summaryCount.toString(),
                 color: AppColors.accentDark,
               ),
@@ -987,11 +870,15 @@ class _SummaryChip extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    this.secondaryLabel,
+    this.secondaryValue,
   });
 
   final String label;
   final String value;
   final Color color;
+  final String? secondaryLabel;
+  final String? secondaryValue;
 
   @override
   Widget build(BuildContext context) {
@@ -1002,36 +889,71 @@ class _SummaryChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: FontFamily.montserratBold,
-              color: AppColors.textPrimary,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratMedium,
-                color: AppColors.textSecondary,
-                fontSize: 10,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-            ),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: AppColors.textPrimary,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if ((secondaryValue ?? '').isNotEmpty &&
+              (secondaryLabel ?? '').isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  secondaryValue!,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: AppColors.textPrimary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    secondaryLabel!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratMedium,
+                      color: AppColors.textSecondary,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1319,6 +1241,7 @@ class _InvoiceCard extends StatelessWidget {
               ),
               if (showMail)
                 ReceivePartyListRow(
+                  deliveredDate: invoice.deliveredDate,
                   receivePartyName: invoice.receivePartyName,
                   receivePartyMobileNo: invoice.receivePartyMobileNo,
                 ),
@@ -1357,16 +1280,25 @@ class _InvoiceValue extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: FontFamily.montserratSemiBold,
-            color: highlight ? AppColors.primary : AppColors.textPrimary,
-            fontSize: 9.5,
-          ),
-        ),
+        highlight
+            ? DeliveryFitText(
+                value,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.primary,
+                  fontSize: 9.5,
+                ),
+              )
+            : Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratSemiBold,
+                  color: AppColors.textPrimary,
+                  fontSize: 9.5,
+                ),
+              ),
       ],
     );
   }

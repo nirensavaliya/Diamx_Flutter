@@ -21,14 +21,20 @@ class BranchSessionProvider extends ChangeNotifier {
 
   int _branchId = 0;
   String _branchName = '';
+  int _departmentId = 0;
+  String _departmentName = '';
   List<Branch> _branches = [];
+  List<LoginDepartment> _departments = [];
   bool _isLoading = false;
   String? _error;
   Future<void>? _loadBranchesFuture;
 
   int get branchId => _branchId;
   String get branchName => _branchName;
+  int get departmentId => _departmentId;
+  String get departmentName => _departmentName;
   List<Branch> get branches => List.unmodifiable(_branches);
+  List<LoginDepartment> get departments => List.unmodifiable(_departments);
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -36,7 +42,28 @@ class BranchSessionProvider extends ChangeNotifier {
     final loginUser = _readLoginUser();
     _branchId = loginUser?.branchId ?? 0;
     _branchName = loginUser?.branchName.trim() ?? '';
+    _departmentId = loginUser?.departmentId ?? 0;
+    _departmentName = loginUser?.departmentName.trim() ?? '';
+    _departments = _readDepartments();
+    _printDepartments('reload');
     if (notify) notifyListeners();
+  }
+
+  List<LoginDepartment> departmentsForPicker() {
+    debugPrint(
+      'DepartmentList picker total=${_departments.length} '
+      'branch=$_branchId selected=$_departmentId $_departmentName',
+    );
+    for (final department in _departments) {
+      debugPrint(
+        'Department → id=${department.departmentId}, '
+        'name=${department.departmentName}, '
+        'code=${department.deptCode}, '
+        'branch=${department.branchId}, '
+        'default=${department.isDefault}',
+      );
+    }
+    return List<LoginDepartment>.unmodifiable(_departments);
   }
 
   Future<void> loadBranches() {
@@ -51,12 +78,6 @@ class BranchSessionProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final saved = _readBranchList();
-      if (saved.isNotEmpty) {
-        _branches = saved;
-        return;
-      }
-
       final loginJson = _readLoginJson();
       final savedCode = await clientCodeStorage.getClientCode();
       final productId = (savedCode != null && savedCode.isNotEmpty)
@@ -134,8 +155,95 @@ class BranchSessionProvider extends ChangeNotifier {
 
     _branchId = branch.ledgerId;
     _branchName = branch.displayName;
+    _departments = _readDepartments();
+
+    final branchDepartments = _departments
+        .where((department) => department.branchId == branch.ledgerId)
+        .toList();
+    final currentStillValid = branchDepartments.any(
+      (department) => department.departmentId == _departmentId,
+    );
+    if (branchDepartments.isNotEmpty && !currentStillValid) {
+      final next = branchDepartments.firstWhere(
+        (department) => department.isDefault,
+        orElse: () => branchDepartments.first,
+      );
+      await _writeDepartment(next);
+    } else {
+      _departmentId = _readLoginUser()?.departmentId ?? _departmentId;
+      _departmentName = _readLoginUser()?.departmentName.trim() ?? _departmentName;
+    }
+
+    debugPrint(
+      'Branch changed → ${branch.displayName} (${branch.ledgerId}), '
+      'department=$_departmentId $_departmentName',
+    );
     notifyListeners();
     return true;
+  }
+
+  Future<bool> changeDepartment(LoginDepartment department) async {
+    final saved = await _writeDepartment(department);
+    if (!saved) return false;
+    debugPrint(
+      'Department changed → ${department.departmentName} '
+      '(${department.departmentId}), branch=${department.branchId}',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> _writeDepartment(LoginDepartment department) async {
+    final loginJson = _readLoginJson();
+    if (loginJson == null) return false;
+
+    final loginMap = loginJson['login'] is Map
+        ? Map<String, dynamic>.from(loginJson['login'] as Map)
+        : null;
+    if (loginMap == null) return false;
+
+    loginMap['Department_ID'] = department.departmentId;
+    loginMap['Department_Name'] = department.departmentName;
+    if (department.mfgDeptId > 0) {
+      loginMap['MFG_Dept_ID'] = department.mfgDeptId;
+    }
+
+    loginJson['login'] = loginMap;
+    await GetStorageData.saveString(
+      GetStorageData.loginData,
+      jsonEncode(loginJson),
+    );
+
+    _departmentId = department.departmentId;
+    _departmentName = department.departmentName.trim();
+    return true;
+  }
+
+  List<LoginDepartment> _readDepartments() {
+    final json = _readLoginJson();
+    if (json == null) return const [];
+    try {
+      return LoginResult.fromJson(json).departmentList;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void _printDepartments(String source) {
+    debugPrint(
+      'DepartmentList $source count=${_departments.length} '
+      'current=$_departmentId $_departmentName branch=$_branchId',
+    );
+    for (final department in _departments) {
+      debugPrint(
+        'Department → id=${department.departmentId}, '
+        'name=${department.departmentName}, '
+        'code=${department.deptCode}, '
+        'branch=${department.branchId} ${department.branchName}, '
+        'default=${department.isDefault}, '
+        'mfg=${department.mfgDeptId}',
+      );
+    }
   }
 
   LoginUser? _readLoginUser() {
@@ -145,16 +253,6 @@ class BranchSessionProvider extends ChangeNotifier {
       return LoginResult.fromJson(json).login;
     } catch (_) {
       return null;
-    }
-  }
-
-  List<Branch> _readBranchList() {
-    final json = _readLoginJson();
-    if (json == null) return const [];
-    try {
-      return LoginResult.fromJson(json).branchList;
-    } catch (_) {
-      return const [];
     }
   }
 

@@ -37,8 +37,8 @@ class MixPacketCard extends StatelessWidget {
       MapEntry('Shade', i.shade),
       MapEntry('Cut', i.cut),
       MapEntry('Category', i.category),
-      MapEntry('Type', i.diamondType),
-      MapEntry('Growth', i.growthType),
+      MapEntry('D. Type', i.diamondType),
+      MapEntry('G. Type', i.growthType),
       MapEntry('Location', i.location),
     ],
   );
@@ -60,8 +60,8 @@ class MixPacketCard extends StatelessWidget {
       MapEntry('Shade', i.shade),
       MapEntry('Cut', i.cut),
       MapEntry('Category', i.category),
-      MapEntry('Type', i.diamondType),
-      MapEntry('Growth', i.growthType),
+      MapEntry('D. Type', i.diamondType),
+      MapEntry('G. Type', i.growthType),
       MapEntry('Location', i.location),
     ],
   );
@@ -85,7 +85,12 @@ class MixPacketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = attributes.where((e) => e.value.trim().isNotEmpty).toList();
+    final chips = attributes
+        .where((e) =>
+            e.key == 'D. Type' ||
+            e.key == 'G. Type' ||
+            e.value.trim().isNotEmpty)
+        .toList();
 
     return Container(
       decoration: BoxDecoration(
