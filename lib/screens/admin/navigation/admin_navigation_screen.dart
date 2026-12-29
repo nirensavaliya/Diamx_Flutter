@@ -16,6 +16,7 @@ import 'package:diamax_flutter/screens/admin/reports/reports_screen.dart';
 import 'package:diamax_flutter/screens/admin/stock/stock_screen.dart';
 
 import '../../../providers/admin_bottom_navigation_proivder.dart';
+import '../../../providers/admin_transaction_provider.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/global.dart';
@@ -153,6 +154,10 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
                 return;
               }
               if (index == 7) {
+                  context.read<AdminTransactionProvider>().loadMemoSummary(
+                    forceRefresh: true,
+                  );
+
                 provider.goToTransactions();
                 return;
               }
@@ -249,6 +254,12 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
               bottomBarItems: barItems,
 
               onTap: (index) {
+                if (index == provider.transactionsIndex &&
+                    provider.currentIndex != index) {
+                  context.read<AdminTransactionProvider>().loadMemoSummary(
+                    forceRefresh: true,
+                  );
+                }
                 provider.changeTab(index);
               },
             ),

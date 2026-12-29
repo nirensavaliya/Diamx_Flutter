@@ -8,6 +8,7 @@ import '../utills/app_colors.dart';
 import '../utills/app_font.dart';
 import '../utills/app_images.dart';
 import 'delivery_fit_text.dart';
+import 'delivery_list_mail_action.dart';
 
 class JewelleryDeliveryHeaderData {
   const JewelleryDeliveryHeaderData({
@@ -39,9 +40,7 @@ class JewelleryDeliveryHeaderData {
   final bool isInvoice;
 
   factory JewelleryDeliveryHeaderData.fromMemo(Memo memo) {
-    final pcs = memo.totalPcs > 0
-        ? _formatNumber(memo.totalPcs)
-        : memo.pendingStone.toString();
+    final pcs = memo.totalQty.toStringAsFixed(0);
     final amt = memo.dollarPrice != 0
         ? memo.dollarPrice
         : (memo.total != 0 ? memo.total : memo.pendingAmount);
@@ -54,7 +53,7 @@ class JewelleryDeliveryHeaderData {
       isPending: memo.status == MemoStatus.pending,
       totalPcs: pcs,
       totalMetalWeight: memo.totalMetalWeight,
-      totalStoneWeight: memo.totalCarat,
+      totalStoneWeight: memo.totalStoneWeight,
       finalAmt: amt,
       currencyName: memo.currencyName,
       isInvoice: false,
@@ -62,9 +61,7 @@ class JewelleryDeliveryHeaderData {
   }
 
   factory JewelleryDeliveryHeaderData.fromInvoice(Invoice invoice) {
-    final pcs = invoice.totalPcs > 0
-        ? _formatNumber(invoice.totalPcs)
-        : invoice.diamondCount.toString();
+    final pcs = invoice.totalQty.toStringAsFixed(0);
     final amt = invoice.listGrandTotal != 0
         ? invoice.listGrandTotal
         : invoice.grandTotal;
@@ -79,7 +76,7 @@ class JewelleryDeliveryHeaderData {
       isPending: invoice.status == InvoiceStatus.pending,
       totalPcs: pcs,
       totalMetalWeight: invoice.totalMetalWeight,
-      totalStoneWeight: invoice.totalCarat,
+      totalStoneWeight: invoice.totalStoneWeight,
       finalAmt: amt,
       currencyName: invoice.currencyName,
       isInvoice: true,
@@ -112,41 +109,52 @@ class JewelleryDeliveryItemData {
   final double diamondWeight;
   final double amount;
 
-  factory JewelleryDeliveryItemData.fromMemo(JewelleryMemoItem item) {
+  factory JewelleryDeliveryItemData.fromMemo(
+    JewelleryMemoItem item, {
+    double? amount,
+  }) {
     return JewelleryDeliveryItemData(
       name: item.name,
       jewelleryNo: item.jewelleryNo,
       styleNo: item.styleNo,
       type: item.type,
       subType: item.subType,
-      metalWeight: item.displayMetalWeight,
-      grossWeight: item.totalMetalGrossWeight,
+      metalWeight: item.detailMetalWeight,
+      grossWeight: item.detailGrossWeight,
       diamondPcs: item.stonePcs,
-      diamondWeight: item.displayStoneWeight,
-      amount: item.displayAmt,
+      diamondWeight: item.detailStoneWeight,
+      amount: amount ?? item.displayAmt,
     );
   }
 
-  factory JewelleryDeliveryItemData.fromInvoice(JewelleryInvoiceItem item) {
+  factory JewelleryDeliveryItemData.fromInvoice(
+    JewelleryInvoiceItem item, {
+    double? amount,
+  }) {
     return JewelleryDeliveryItemData(
       name: item.name,
       jewelleryNo: item.jewelleryNo,
       styleNo: item.styleNo,
       type: item.type,
       subType: item.subType,
-      metalWeight: item.displayMetalWeight,
-      grossWeight: item.totalMetalGrossWeight,
+      metalWeight: item.detailMetalWeight,
+      grossWeight: item.detailGrossWeight,
       diamondPcs: item.stonePcs,
-      diamondWeight: item.displayStoneWeight,
-      amount: item.displayAmt,
+      diamondWeight: item.detailStoneWeight,
+      amount: amount ?? item.displayAmt,
     );
   }
 }
 
 class JewelleryDeliveryHeaderCard extends StatelessWidget {
-  const JewelleryDeliveryHeaderCard({super.key, required this.data});
+  const JewelleryDeliveryHeaderCard({
+    super.key,
+    required this.data,
+    this.delivery,
+  });
 
   final JewelleryDeliveryHeaderData data;
+  final DeliveryDetailInfo? delivery;
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +285,10 @@ class JewelleryDeliveryHeaderCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (delivery != null) ...[
+                        const SizedBox(width: 4),
+                        DeliveryDetailActions(info: delivery!),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -289,19 +301,19 @@ class JewelleryDeliveryHeaderCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _Metric(
-                          label: 'Total Pcs',
+                          label: 'T. Pcs',
                           value: data.totalPcs,
                         ),
                       ),
                       Expanded(
                         child: _Metric(
-                          label: 'Total Metal Weight',
+                          label: 'T. M. Weight',
                           value: data.totalMetalWeight.toStringAsFixed(2),
                         ),
                       ),
                       Expanded(
                         child: _Metric(
-                          label: 'Total Stone Weight',
+                          label: 'T. S. Weight',
                           value: data.totalStoneWeight.toStringAsFixed(3),
                         ),
                       ),
@@ -314,6 +326,7 @@ class JewelleryDeliveryHeaderCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (delivery != null) DeliveryDetailReceiveRow(info: delivery!),
                 ],
               ),
             ),
@@ -332,24 +345,29 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = item.amount > 0 ? _money(item.amount) : '';
-    final rows = <List<(String, String)>>[
-      [
-        ('Jewellery No', _text(item.jewelleryNo)),
-        ('Style No', _text(item.styleNo)),
-      ],
-      [
-        ('Type', _text(item.type)),
-        ('Sub Type', _text(item.subType)),
-      ],
-      [
-        ('M. Weight', _gram(item.metalWeight)),
-        ('G. Weight', _gram(item.grossWeight)),
-      ],
-      [
-        ('D. Pcs', item.diamondPcs > 0 ? '${item.diamondPcs}' : '-'),
-        ('D. Weight', _carat(item.diamondWeight)),
-      ],
+    final fields = <TextSpan>[
+      for (final value in [
+        item.name.trim(),
+        item.styleNo.trim(),
+        item.type.trim(),
+        item.subType.trim(),
+      ])
+        if (value.isNotEmpty) _value(value),
+      if (item.metalWeight > 0)
+        _field('M. Weight', item.metalWeight.toStringAsFixed(2)),
+      if (item.grossWeight > 0)
+        _field('G. Weight', item.grossWeight.toStringAsFixed(2)),
+      if (item.diamondPcs > 0) _field('D. Pcs', '${item.diamondPcs}'),
+      if (item.diamondWeight > 0)
+        _field('D. Weight', item.diamondWeight.toStringAsFixed(3)),
     ];
+    final rows = <List<TextSpan>>[
+      for (var i = 0; i < fields.length; i += 2)
+        fields.sublist(i, i + 1 < fields.length ? i + 2 : i + 1),
+    ];
+    final lastRow = amount.isNotEmpty && rows.isNotEmpty
+        ? rows.removeLast()
+        : const <TextSpan>[];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -368,46 +386,46 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _field('J. Name', _text(item.name)),
-          const SizedBox(height: 6),
+          if (item.jewelleryNo.trim().isNotEmpty) ...[
+            Text.rich(
+              _value(
+                item.jewelleryNo.trim(),
+                bold: true,
+                color: AppColors.primary,
+              ),
+            ),
+            if (fields.isNotEmpty || amount.isNotEmpty)
+              const SizedBox(height: 6),
+          ],
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _field(rows[i][0].$1, rows[i][0].$2)),
-                const SizedBox(width: 8),
-                Expanded(child: _field(rows[i][1].$1, rows[i][1].$2)),
-              ],
-            ),
+            _FieldRow(fields: rows[i]),
           ],
           if (amount.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Amt: ',
-                      style: TextStyle(
-                        fontFamily: FontFamily.montserratMedium,
-                        color: AppColors.textSecondary,
-                        fontSize: 11,
-                        height: 1.3,
-                      ),
+            if (rows.isNotEmpty) const SizedBox(height: 6),
+            _AmountRow(
+              fields: lastRow,
+              amount: TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Amt: ',
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratMedium,
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                      height: 1.3,
                     ),
-                    TextSpan(
-                      text: amount,
-                      style: TextStyle(
-                        fontFamily: FontFamily.montserratBold,
-                        color: AppColors.primary,
-                        fontSize: 13,
-                        height: 1.3,
-                      ),
+                  ),
+                  TextSpan(
+                    text: amount,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratBold,
+                      color: AppColors.primary,
+                      fontSize: 13,
+                      height: 1.3,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -416,45 +434,120 @@ class JewelleryDeliveryItemCard extends StatelessWidget {
     );
   }
 
-  Widget _field(String label, String value) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$label: ',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratMedium,
-              color: AppColors.textSecondary,
-              fontSize: 10.5,
-              height: 1.3,
-            ),
-          ),
-          TextSpan(
-            text: value,
-            style: TextStyle(
-              fontFamily: FontFamily.montserratSemiBold,
-              color: AppColors.textPrimary,
-              fontSize: 11,
-              height: 1.3,
-            ),
-          ),
-        ],
+  TextSpan _value(String value, {bool bold = false, Color? color}) {
+    return TextSpan(
+      text: value,
+      style: TextStyle(
+        fontFamily:
+            bold ? FontFamily.montserratBold : FontFamily.montserratSemiBold,
+        color: color ?? AppColors.textPrimary,
+        fontSize: bold ? 12 : 11,
+        height: 1.3,
       ),
+    );
+  }
+
+  TextSpan _field(String label, String value) {
+    return TextSpan(
+      children: [
+        TextSpan(
+          text: '$label: ',
+          style: TextStyle(
+            fontFamily: FontFamily.montserratMedium,
+            color: AppColors.textSecondary,
+            fontSize: 10.5,
+            height: 1.3,
+          ),
+        ),
+        TextSpan(
+          text: value,
+          style: TextStyle(
+            fontFamily: FontFamily.montserratSemiBold,
+            color: AppColors.textPrimary,
+            fontSize: 11,
+            height: 1.3,
+          ),
+        ),
+      ],
     );
   }
 }
 
-String _text(String value) {
-  final text = value.trim();
-  return text.isEmpty ? '-' : text;
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({required this.fields});
+
+  final List<TextSpan> fields;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Text.rich(fields.first)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: fields.length > 1
+              ? Text.rich(fields[1])
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
 }
 
-String _gram(double value) {
-  return value > 0 ? '${value.toStringAsFixed(2)} g' : '-';
-}
+/// Keeps the amount beside the last fields when it fits, otherwise below them.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({required this.fields, required this.amount});
 
-String _carat(double value) {
-  return value > 0 ? '${value.toStringAsFixed(3)} ct' : '-';
+  final List<TextSpan> fields;
+  final TextSpan amount;
+
+  static const double _gap = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final amountText = Align(
+      alignment: Alignment.centerRight,
+      child: Text.rich(amount),
+    );
+    if (fields.isEmpty) return amountText;
+
+    final textScaler = MediaQuery.textScalerOf(context);
+    final baseStyle = DefaultTextStyle.of(context).style;
+    final textDirection = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final spans = [...fields, amount];
+        var needed = _gap * (spans.length - 1) + 8;
+        for (final span in spans) {
+          final painter = TextPainter(
+            text: TextSpan(style: baseStyle, children: [span]),
+            textDirection: textDirection,
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          needed += painter.width.ceilToDouble();
+          painter.dispose();
+        }
+
+        if (needed <= constraints.maxWidth) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [for (final span in spans) Text.rich(span)],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _FieldRow(fields: fields),
+            const SizedBox(height: 6),
+            amountText,
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _Metric extends StatelessWidget {
@@ -506,13 +599,6 @@ class _Metric extends StatelessWidget {
       ],
     );
   }
-}
-
-String _formatNumber(double value) {
-  if (value == value.roundToDouble()) {
-    return value.toStringAsFixed(0);
-  }
-  return value.toStringAsFixed(2);
 }
 
 String _money(double value, [String currency = '']) {

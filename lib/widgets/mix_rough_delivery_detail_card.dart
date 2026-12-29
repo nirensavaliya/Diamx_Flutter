@@ -10,6 +10,7 @@ import '../utills/app_colors.dart';
 import '../utills/app_font.dart';
 import '../utills/app_images.dart';
 import 'delivery_fit_text.dart';
+import 'delivery_list_mail_action.dart';
 
 class MixRoughDeliveryHeaderData {
   const MixRoughDeliveryHeaderData({
@@ -47,7 +48,7 @@ class MixRoughDeliveryHeaderData {
     required bool isInvoice,
   }) {
     final pcs = memo.totalPcs > 0
-        ? _formatNumber(memo.totalPcs)
+        ? memo.totalPcs.toStringAsFixed(0)
         : memo.pendingStone.toString();
     final amt = memo.dollarPrice != 0
         ? memo.dollarPrice
@@ -71,7 +72,7 @@ class MixRoughDeliveryHeaderData {
 
   factory MixRoughDeliveryHeaderData.fromInvoice(Invoice invoice) {
     final pcs = invoice.totalPcs > 0
-        ? _formatNumber(invoice.totalPcs)
+        ? invoice.totalPcs.toStringAsFixed(0)
         : invoice.diamondCount.toString();
     final amt = invoice.listGrandTotal != 0
         ? invoice.listGrandTotal
@@ -104,7 +105,7 @@ class MixRoughDeliveryHeaderData {
       metaLine: '',
       statusLabel: item.status.isNotEmpty ? item.status : 'Pending',
       isPending: item.isPending,
-      totalPcs: _formatNumber(item.pcs),
+      totalPcs: item.pcs.toStringAsFixed(0),
       totalCtc: item.cts,
       pricePerCtc: item.pricePerCts != 0 ? item.pricePerCts : item.rate,
       totalAmt: item.finalAmt,
@@ -124,7 +125,7 @@ class MixRoughDeliveryHeaderData {
       metaLine: '',
       statusLabel: item.status,
       isPending: item.isPending,
-      totalPcs: _formatNumber(item.pcs),
+      totalPcs: item.pcs.toStringAsFixed(0),
       totalCtc: item.cts,
       pricePerCtc: item.pricePerCts != 0 ? item.pricePerCts : item.displayRate,
       totalAmt: item.finalAmt,
@@ -150,8 +151,7 @@ class MixRoughDeliveryHeaderData {
       isPending: item.isPending,
       totalPcs: '${item.totalPcs}',
       totalCtc: item.totalCts,
-      pricePerCtc:
-          item.pricePerCts != 0 ? item.pricePerCts : item.displayRate,
+      pricePerCtc: item.pricePerCts != 0 ? item.pricePerCts : item.displayRate,
       totalAmt: item.displayAmt,
       currencyName: '',
       isInvoice: false,
@@ -177,8 +177,7 @@ class MixRoughDeliveryHeaderData {
       isPending: item.isPending,
       totalPcs: '${item.pcs}',
       totalCtc: item.cts,
-      pricePerCtc:
-          item.pricePerCts != 0 ? item.pricePerCts : item.displayRate,
+      pricePerCtc: item.pricePerCts != 0 ? item.pricePerCts : item.displayRate,
       totalAmt: item.displayAmt,
       currencyName: '',
       isInvoice: true,
@@ -189,9 +188,9 @@ class MixRoughDeliveryHeaderData {
     List<MixMemoDeliveryItem> items,
   ) {
     final first = items.first;
-    final totalPcs = items.fold<double>(0, (s, e) => s + e.pcs);
-    final totalCtc = items.fold<double>(0, (s, e) => s + e.cts);
-    final totalAmt = items.fold<double>(0, (s, e) => s + e.finalAmt);
+    final totalPcs = items.fold<double>(0, (s, e) => s + e.detailPcs);
+    final totalCtc = items.fold<double>(0, (s, e) => s + e.detailCts);
+    final totalAmt = items.fold<double>(0, (s, e) => s + e.amt);
     return MixRoughDeliveryHeaderData(
       title: first.partyName.isNotEmpty ? first.partyName : first.packetName,
       number: first.memoNo,
@@ -200,12 +199,12 @@ class MixRoughDeliveryHeaderData {
       metaLine: '',
       statusLabel: first.status.isNotEmpty ? first.status : 'Pending',
       isPending: first.isPending,
-      totalPcs: _formatNumber(totalPcs),
+      totalPcs: totalPcs.toStringAsFixed(0),
       totalCtc: totalCtc,
       pricePerCtc: _weighted(
         items,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.rate,
-        (e) => e.cts,
+        (e) => e.detailCts,
       ),
       totalAmt: totalAmt,
       currencyName: first.currencyName,
@@ -217,9 +216,9 @@ class MixRoughDeliveryHeaderData {
     List<MixInvoiceDeliveryItem> items,
   ) {
     final first = items.first;
-    final totalPcs = items.fold<double>(0, (s, e) => s + e.pcs);
-    final totalCtc = items.fold<double>(0, (s, e) => s + e.cts);
-    final totalAmt = items.fold<double>(0, (s, e) => s + e.finalAmt);
+    final totalPcs = items.fold<double>(0, (s, e) => s + e.detailPcs);
+    final totalCtc = items.fold<double>(0, (s, e) => s + e.detailCts);
+    final totalAmt = items.fold<double>(0, (s, e) => s + e.totalAmount);
     return MixRoughDeliveryHeaderData(
       title: first.partyName.isNotEmpty ? first.partyName : first.packetName,
       number: first.saleInvoiceNo,
@@ -228,12 +227,12 @@ class MixRoughDeliveryHeaderData {
       metaLine: '',
       statusLabel: first.status,
       isPending: first.isPending,
-      totalPcs: _formatNumber(totalPcs),
+      totalPcs: totalPcs.toStringAsFixed(0),
       totalCtc: totalCtc,
       pricePerCtc: _weighted(
         items,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
-        (e) => e.cts,
+        (e) => e.detailCts,
       ),
       totalAmt: totalAmt,
       currencyName: first.currencyName,
@@ -245,8 +244,8 @@ class MixRoughDeliveryHeaderData {
     List<RoughMemoDeliveryItem> items,
   ) {
     final first = items.first;
-    final totalPcs = items.fold<int>(0, (s, e) => s + e.totalPcs);
-    final totalCtc = items.fold<double>(0, (s, e) => s + e.totalCts);
+    final totalPcs = items.fold<int>(0, (s, e) => s + e.detailPcs);
+    final totalCtc = items.fold<double>(0, (s, e) => s + e.detailCts);
     final totalAmt = items.fold<double>(0, (s, e) => s + e.displayAmt);
     final title = first.sellerName.isNotEmpty
         ? first.sellerName
@@ -267,7 +266,7 @@ class MixRoughDeliveryHeaderData {
       pricePerCtc: _weighted(
         items,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
-        (e) => e.totalCts,
+        (e) => e.detailCts,
       ),
       totalAmt: totalAmt,
       currencyName: '',
@@ -279,8 +278,8 @@ class MixRoughDeliveryHeaderData {
     List<RoughInvoiceDeliveryItem> items,
   ) {
     final first = items.first;
-    final totalPcs = items.fold<int>(0, (s, e) => s + e.pcs);
-    final totalCtc = items.fold<double>(0, (s, e) => s + e.cts);
+    final totalPcs = items.fold<int>(0, (s, e) => s + e.detailPcs);
+    final totalCtc = items.fold<double>(0, (s, e) => s + e.detailCts);
     final totalAmt = items.fold<double>(0, (s, e) => s + e.displayAmt);
     final title = first.sellerName.isNotEmpty
         ? first.sellerName
@@ -301,7 +300,7 @@ class MixRoughDeliveryHeaderData {
       pricePerCtc: _weighted(
         items,
         (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
-        (e) => e.cts,
+        (e) => e.detailCts,
       ),
       totalAmt: totalAmt,
       currencyName: '',
@@ -321,6 +320,7 @@ class MixRoughDeliveryItemData {
     this.growthType = '',
     required this.category,
     this.sievesName = '',
+    this.pcs = 0,
     required this.carat,
     required this.rate,
     required this.finalAmt,
@@ -335,6 +335,7 @@ class MixRoughDeliveryItemData {
   final String growthType;
   final String category;
   final String sievesName;
+  final double pcs;
   final double carat;
   final double rate;
   final double finalAmt;
@@ -349,9 +350,10 @@ class MixRoughDeliveryItemData {
       diamondType: item.diamondType,
       growthType: item.growthType,
       category: item.category,
-      carat: item.cts,
+      pcs: item.detailPcs,
+      carat: item.detailCts,
       rate: item.rate != 0 ? item.rate : item.pricePerCts,
-      finalAmt: item.finalAmt,
+      finalAmt: item.amt,
     );
   }
 
@@ -365,9 +367,10 @@ class MixRoughDeliveryItemData {
       diamondType: item.diamondType,
       growthType: item.growthType,
       category: item.category,
-      carat: item.cts,
+      pcs: item.detailPcs,
+      carat: item.detailCts,
       rate: item.displayRate != 0 ? item.displayRate : item.pricePerCts,
-      finalAmt: item.finalAmt,
+      finalAmt: item.totalAmount,
     );
   }
 
@@ -382,7 +385,8 @@ class MixRoughDeliveryItemData {
       growthType: item.growthType,
       category: item.categoryName,
       sievesName: item.sievesName,
-      carat: item.totalCts,
+      pcs: item.detailPcs.toDouble(),
+      carat: item.detailCts,
       rate: item.displayRate != 0
           ? item.displayRate
           : (item.pricePerCts != 0 ? item.pricePerCts : item.totalRate),
@@ -403,7 +407,8 @@ class MixRoughDeliveryItemData {
       growthType: item.growthType,
       category: item.categoryName,
       sievesName: item.sievesName,
-      carat: item.cts,
+      pcs: item.detailPcs.toDouble(),
+      carat: item.detailCts,
       rate: item.displayRate != 0 ? item.displayRate : item.pricePerCts,
       finalAmt: item.displayAmt,
     );
@@ -411,14 +416,20 @@ class MixRoughDeliveryItemData {
 }
 
 class MixRoughDeliveryHeaderCard extends StatelessWidget {
-  const MixRoughDeliveryHeaderCard({super.key, required this.data});
+  const MixRoughDeliveryHeaderCard({
+    super.key,
+    required this.data,
+    this.delivery,
+  });
 
   final MixRoughDeliveryHeaderData data;
+  final DeliveryDetailInfo? delivery;
 
   @override
   Widget build(BuildContext context) {
-    final statusColor =
-        data.isPending ? AppColors.accentDark : AppColors.success;
+    final statusColor = data.isPending
+        ? AppColors.accentDark
+        : AppColors.success;
     final showStatus = data.statusLabel.trim().isNotEmpty;
 
     return Container(
@@ -466,10 +477,7 @@ class MixRoughDeliveryHeaderCard extends StatelessWidget {
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [
-                              AppColors.primary,
-                              AppColors.primaryDark,
-                            ],
+                            colors: [AppColors.primary, AppColors.primaryDark],
                           ),
                           borderRadius: BorderRadius.circular(13),
                         ),
@@ -559,6 +567,10 @@ class MixRoughDeliveryHeaderCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (delivery != null) ...[
+                        const SizedBox(width: 4),
+                        DeliveryDetailActions(info: delivery!),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -570,14 +582,11 @@ class MixRoughDeliveryHeaderCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: _Metric(
-                          label: 'T. Pcs',
-                          value: data.totalPcs,
-                        ),
+                        child: _Metric(label: 'T. Pcs', value: data.totalPcs),
                       ),
                       Expanded(
                         child: _Metric(
-                          label: 'T. CTC',
+                          label: 'T. CTS',
                           value: data.totalCtc.toStringAsFixed(3),
                         ),
                       ),
@@ -596,6 +605,7 @@ class MixRoughDeliveryHeaderCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (delivery != null) DeliveryDetailReceiveRow(info: delivery!),
                 ],
               ),
             ),
@@ -630,8 +640,58 @@ class MixRoughDeliveryItemCard extends StatelessWidget {
       if (item.category.trim().isNotEmpty) _value(item.category.trim()),
       if (item.sievesName.trim().isNotEmpty)
         _titledValue('Sieve', item.sievesName.trim()),
-      if (item.carat > 0) _value(item.carat.toStringAsFixed(3), bold: true),
-      if (item.rate > 0) _titledValue('PPC', _money(item.rate)),
+    ];
+    final metrics = <TextSpan>[
+      if (item.pcs > 0) _titledSpan('Pcs', item.pcs.toStringAsFixed(0)),
+      if (item.carat > 0) _titledSpan('Carat', item.carat.toStringAsFixed(3)),
+      if (item.rate > 0) _titledSpan('PPC', _money(item.rate)),
+      if (amount.isNotEmpty) _titledSpan('Amt', amount, highlight: true),
+    ];
+    final typeValues = showDiamondAndGrowth
+        ? [
+            item.diamondType.trim(),
+            item.growthType.trim(),
+          ].where((v) => v.isNotEmpty).toList()
+        : const <String>[];
+
+    final sections = <Widget>[
+      if (packetName.isNotEmpty)
+        Text(
+          packetName,
+          style: TextStyle(
+            fontFamily: FontFamily.montserratBold,
+            color: AppColors.textPrimary,
+            fontSize: 13,
+            height: 1.3,
+          ),
+        ),
+      for (var i = 0; i < fields.length; i += 2)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: fields[i]),
+            const SizedBox(width: 8),
+            Expanded(
+              child: i + 1 < fields.length
+                  ? fields[i + 1]
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      if (typeValues.isNotEmpty)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _value(typeValues[0])),
+            const SizedBox(width: 8),
+            Expanded(
+              child: typeValues.length > 1
+                  ? _value(typeValues[1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      if (metrics.isNotEmpty) _MetricLine(spans: metrics),
     ];
 
     return Container(
@@ -651,75 +711,9 @@ class MixRoughDeliveryItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (packetName.isNotEmpty)
-            Text(
-              packetName,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: AppColors.textPrimary,
-                fontSize: 13,
-                height: 1.3,
-              ),
-            ),
-          if (packetName.isNotEmpty &&
-              (fields.isNotEmpty ||
-                  showDiamondAndGrowth ||
-                  amount.isNotEmpty))
-            const SizedBox(height: 8),
-          if (showDiamondAndGrowth) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _titledValue(
-                    'Diamond Type',
-                    item.diamondType.trim().isEmpty
-                        ? '-'
-                        : item.diamondType.trim(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _titledValue(
-                    'Growth Type',
-                    item.growthType.trim().isEmpty
-                        ? '-'
-                        : item.growthType.trim(),
-                  ),
-                ),
-              ],
-            ),
-            if (fields.isNotEmpty) const SizedBox(height: 6),
-          ],
-          for (var i = 0; i < fields.length; i += 2) ...[
+          for (var i = 0; i < sections.length; i++) ...[
             if (i > 0) const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: fields[i]),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: i + 1 < fields.length
-                      ? fields[i + 1]
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ],
-          if (amount.isNotEmpty) ...[
-            if (fields.isNotEmpty) const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                amount,
-                style: TextStyle(
-                  fontFamily: FontFamily.montserratBold,
-                  color: AppColors.primary,
-                  fontSize: 13,
-                  height: 1.3,
-                ),
-              ),
-            ),
+            sections[i],
           ],
         ],
       ),
@@ -730,8 +724,9 @@ class MixRoughDeliveryItemCard extends StatelessWidget {
     return Text(
       value,
       style: TextStyle(
-        fontFamily:
-            bold ? FontFamily.montserratSemiBold : FontFamily.montserratMedium,
+        fontFamily: bold
+            ? FontFamily.montserratSemiBold
+            : FontFamily.montserratMedium,
         color: AppColors.textPrimary,
         fontSize: 11,
         height: 1.3,
@@ -740,29 +735,92 @@ class MixRoughDeliveryItemCard extends StatelessWidget {
   }
 
   Widget _titledValue(String label, String value) {
-    return Text.rich(
+    return Text.rich(_titledSpan(label, value));
+  }
+}
+
+TextSpan _titledSpan(String label, String value, {bool highlight = false}) {
+  return TextSpan(
+    children: [
       TextSpan(
-        children: [
-          TextSpan(
-            text: '$label: ',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratMedium,
-              color: AppColors.textSecondary,
-              fontSize: 10.5,
-              height: 1.3,
-            ),
-          ),
-          TextSpan(
-            text: value,
-            style: TextStyle(
-              fontFamily: FontFamily.montserratSemiBold,
-              color: AppColors.textPrimary,
-              fontSize: 11,
-              height: 1.3,
-            ),
-          ),
-        ],
+        text: '$label: ',
+        style: TextStyle(
+          fontFamily: FontFamily.montserratMedium,
+          color: AppColors.textSecondary,
+          fontSize: 10.5,
+          height: 1.3,
+        ),
       ),
+      TextSpan(
+        text: value,
+        style: TextStyle(
+          fontFamily: highlight
+              ? FontFamily.montserratBold
+              : FontFamily.montserratSemiBold,
+          color: highlight ? AppColors.primary : AppColors.textPrimary,
+          fontSize: 11,
+          height: 1.3,
+        ),
+      ),
+    ],
+  );
+}
+
+class _MetricLine extends StatelessWidget {
+  const _MetricLine({required this.spans});
+
+  final List<TextSpan> spans;
+
+  static const double _gap = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final baseStyle = DefaultTextStyle.of(context).style;
+    final textDirection = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var needed = _gap * (spans.length - 1) + 8;
+        for (final span in spans) {
+          final painter = TextPainter(
+            text: TextSpan(style: baseStyle, children: [span]),
+            textDirection: textDirection,
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          needed += painter.width.ceilToDouble();
+          painter.dispose();
+        }
+
+        if (needed <= constraints.maxWidth) {
+          return Wrap(
+            spacing: _gap,
+            runSpacing: 6,
+            children: [for (final span in spans) Text.rich(span)],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < spans.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: Text.rich(spans[i])),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < spans.length
+                        ? Text.rich(spans[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -833,13 +891,6 @@ double _weighted<T>(
     cts += rowCts;
   }
   return cts > 0 ? weighted / cts : 0;
-}
-
-String _formatNumber(double value) {
-  if (value == value.roundToDouble()) {
-    return value.toStringAsFixed(0);
-  }
-  return value.toStringAsFixed(2);
 }
 
 String _money(double value, [String currency = '']) {

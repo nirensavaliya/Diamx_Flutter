@@ -10,6 +10,7 @@ import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../../models/memo.dart';
 import '../../models/print_template.dart';
+import '../../providers/delivery_print_provider.dart';
 import '../../providers/memo_print_provider.dart';
 import '../../providers/memo_provider.dart';
 import '../../services/api_service.dart';
@@ -20,6 +21,7 @@ import '../../utills/app_toast.dart';
 import '../../utills/pdf_file_helper.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/delivery_fit_text.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/receive_party_fields.dart';
 
 class MemoDetailScreen extends StatefulWidget {
@@ -146,6 +148,7 @@ class _MemoDetailScreenState extends State<MemoDetailScreen> {
               : 'Unable to generate PDF. Please try again.',
           isSuccess: false,
         );
+        if (printProvider.pdfUrlMissing) Navigator.pop(context, true);
         return;
       }
 
@@ -157,6 +160,7 @@ class _MemoDetailScreenState extends State<MemoDetailScreen> {
           message: 'PDF url not found.',
           isSuccess: false,
         );
+        Navigator.pop(context, true);
         return;
       }
 
@@ -429,6 +433,10 @@ class _InformationCard extends StatelessWidget {
     final party = memo.customerName.isNotEmpty ? memo.customerName : memo.name;
     final dateText =
         memo.dateLabel.isNotEmpty ? memo.dateLabel : _date(memo.date);
+    final delivery = DeliveryDetailInfo.fromMemo(
+      memo,
+      transactionType: DeliveryPrintProvider.memoFormType,
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -555,6 +563,8 @@ class _InformationCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 4),
+                      DeliveryDetailActions(info: delivery),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -592,6 +602,7 @@ class _InformationCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  DeliveryDetailReceiveRow(info: delivery),
                 ],
               ),
             ),

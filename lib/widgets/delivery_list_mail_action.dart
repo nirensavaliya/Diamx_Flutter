@@ -1,8 +1,270 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../models/delivery_mix_invoice_model.dart';
+import '../models/delivery_mix_memo_model.dart';
+import '../models/delivery_rough_invoice_model.dart';
+import '../models/delivery_rough_memo_model.dart';
+import '../models/invoice.dart';
+import '../models/memo.dart';
+import '../providers/general_setting_provider.dart';
 import '../utills/app_colors.dart';
 import '../utills/app_font.dart';
 import '../utills/send_email_signature.dart';
+import 'delivery_info_dialog.dart';
+
+class DeliveryDetailInfo {
+  const DeliveryDetailInfo({
+    required this.title,
+    required this.transactionId,
+    required this.transactionType,
+    required this.isDelivered,
+    this.billingCompanyName = '',
+    this.billingName = '',
+    this.billingAddress = '',
+    this.shippingCompanyName = '',
+    this.shippingAddress = '',
+    this.cityName = '',
+    this.stateName = '',
+    this.deliverBy = '',
+    this.deliverAssignBy = '',
+    this.deliverDate = '',
+    this.deliveredDate = '',
+    this.mailTelephoneNo = '',
+    this.shipTelephoneNo = '',
+    this.receivePartyName = '',
+    this.receivePartyMobileNo = '',
+  });
+
+  final String title;
+  final int transactionId;
+  final String transactionType;
+  final bool isDelivered;
+  final String billingCompanyName;
+  final String billingName;
+  final String billingAddress;
+  final String shippingCompanyName;
+  final String shippingAddress;
+  final String cityName;
+  final String stateName;
+  final String deliverBy;
+  final String deliverAssignBy;
+  final String deliverDate;
+  final String deliveredDate;
+  final String mailTelephoneNo;
+  final String shipTelephoneNo;
+  final String receivePartyName;
+  final String receivePartyMobileNo;
+
+  factory DeliveryDetailInfo.fromMemo(
+    Memo memo, {
+    required String transactionType,
+  }) {
+    final raw = memo.memoStatusRaw.trim().toUpperCase();
+    final isDelivered = raw.contains('DELIVERED')
+        ? true
+        : (raw.contains('PENDING')
+            ? false
+            : memo.status == MemoStatus.dispatched);
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${memo.id}',
+      transactionId: memo.memoId,
+      transactionType: transactionType,
+      isDelivered: isDelivered,
+      billingCompanyName: memo.billingCompanyName,
+      billingName: memo.billingName,
+      billingAddress: memo.billingAddress,
+      shippingCompanyName: memo.shippingCompanyName,
+      shippingAddress: memo.shippingAddress,
+      cityName: memo.cityName,
+      stateName: memo.stateName,
+      deliverBy: memo.deliverBy,
+      deliverAssignBy: memo.deliverAssignBy,
+      deliverDate: memo.deliverDate,
+      deliveredDate: memo.deliveredDate,
+      mailTelephoneNo: memo.mailTelephoneNo,
+      shipTelephoneNo: memo.shipTelephoneNo,
+      receivePartyName: memo.receivePartyName,
+      receivePartyMobileNo: memo.receivePartyMobileNo,
+    );
+  }
+
+  factory DeliveryDetailInfo.fromInvoice(
+    Invoice invoice, {
+    required String transactionType,
+  }) {
+    final raw = invoice.orderStatusRaw.trim().toUpperCase();
+    final isDelivered = raw.contains('DELIVERED')
+        ? true
+        : (raw.contains('PENDING')
+            ? false
+            : invoice.status == InvoiceStatus.paid);
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${invoice.id}',
+      transactionId: invoice.invoiceId,
+      transactionType: transactionType,
+      isDelivered: isDelivered,
+      billingCompanyName: invoice.billingCompanyName,
+      billingName: invoice.billingName,
+      billingAddress: invoice.billingAddress,
+      shippingCompanyName: invoice.shippingCompanyName,
+      shippingAddress: invoice.shippingAddress,
+      cityName: invoice.cityName,
+      stateName: invoice.stateName,
+      deliverBy: invoice.deliverBy,
+      deliverAssignBy: invoice.deliverAssignBy,
+      deliverDate: invoice.deliverDate,
+      deliveredDate: invoice.deliveredDate,
+      mailTelephoneNo: invoice.mailTelephoneNo,
+      shipTelephoneNo: invoice.shipTelephoneNo,
+      receivePartyName: invoice.receivePartyName,
+      receivePartyMobileNo: invoice.receivePartyMobileNo,
+    );
+  }
+
+  factory DeliveryDetailInfo.fromMixMemo(
+    MixMemoDeliveryItem item, {
+    required String transactionType,
+  }) {
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${item.memoNo}',
+      transactionId: item.memoId,
+      transactionType: transactionType,
+      isDelivered: item.status.toUpperCase().contains('DELIVERED'),
+      billingCompanyName: item.billingCompanyName,
+      billingName: item.billingName,
+      billingAddress: item.billingAddress,
+      shippingCompanyName: item.shippingCompanyName,
+      shippingAddress: item.shippingAddress,
+      cityName: item.cityName,
+      stateName: item.stateName,
+      deliverBy: item.deliverBy,
+      deliverAssignBy: item.deliverAssignBy,
+      deliverDate: item.deliverDate,
+      deliveredDate: item.deliveredDate,
+      mailTelephoneNo: item.mailTelephoneNo,
+      shipTelephoneNo: item.shipTelephoneNo,
+      receivePartyName: item.receivePartyName,
+      receivePartyMobileNo: item.receivePartyMobileNo,
+    );
+  }
+
+  factory DeliveryDetailInfo.fromMixInvoice(
+    MixInvoiceDeliveryItem item, {
+    required String transactionType,
+  }) {
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${item.saleInvoiceNo}',
+      transactionId: item.mixSalesId,
+      transactionType: transactionType,
+      isDelivered: item.deliveredStatus.toUpperCase().contains('DELIVERED'),
+      billingCompanyName: item.billingCompanyName,
+      billingName: item.billingName,
+      billingAddress: item.billingAddress,
+      shippingCompanyName: item.shippingCompanyName,
+      shippingAddress: item.shippingAddress,
+      deliveredDate: item.deliveredDate,
+      receivePartyName: item.receivePartyName,
+      receivePartyMobileNo: item.receivePartyMobileNo,
+    );
+  }
+
+  factory DeliveryDetailInfo.fromRoughMemo(
+    RoughMemoDeliveryItem item, {
+    required String transactionType,
+  }) {
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${item.memoNo}',
+      transactionId: item.memoId,
+      transactionType: transactionType,
+      isDelivered: item.deliveredStatus.toUpperCase().contains('DELIVERED'),
+      billingCompanyName: item.billingCompanyName,
+      billingName: item.billingName,
+      billingAddress: item.billingAddress,
+      shippingCompanyName: item.shippingCompanyName,
+      shippingAddress: item.shippingAddress,
+      cityName: item.cityName,
+      stateName: item.stateName,
+      deliverBy: item.deliverBy,
+      deliverAssignBy: item.deliverAssignBy,
+      deliverDate: item.deliverDate,
+      deliveredDate: item.deliveredDate,
+      mailTelephoneNo: item.mailTelephoneNo,
+      shipTelephoneNo: item.shipTelephoneNo,
+      receivePartyName: item.receivePartyName,
+      receivePartyMobileNo: item.receivePartyMobileNo,
+    );
+  }
+
+  factory DeliveryDetailInfo.fromRoughInvoice(
+    RoughInvoiceDeliveryItem item, {
+    required String transactionType,
+  }) {
+    return DeliveryDetailInfo(
+      title: 'Delivery Info · ${item.saleInvoiceNo}',
+      transactionId: item.roughSalesId,
+      transactionType: transactionType,
+      isDelivered: item.deliveredStatus.toUpperCase().contains('DELIVERED'),
+      billingAddress: item.billingAddress,
+      shippingAddress: item.shippingAddress,
+      cityName: item.cityName,
+      stateName: item.stateName,
+      deliverBy: item.deliverBy,
+      deliverAssignBy: item.deliverAssignBy,
+      deliverDate: item.deliverDate,
+      deliveredDate: item.deliveredDate,
+      receivePartyName: item.receivePartyName,
+      receivePartyMobileNo: item.receivePartyMobileNo,
+    );
+  }
+}
+
+class DeliveryDetailActions extends StatelessWidget {
+  const DeliveryDetailActions({super.key, required this.info});
+
+  final DeliveryDetailInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    return DeliveryInfoMailActions(
+      transactionId: info.transactionId,
+      transactionType: info.transactionType,
+      showMail: info.isDelivered,
+      onInfoTap: () => DeliveryInfoDialog.showForMemo(
+        context: context,
+        title: info.title,
+        billingCompanyName: info.billingCompanyName,
+        billingName: info.billingName,
+        billingAddress: info.billingAddress,
+        shippingCompanyName: info.shippingCompanyName,
+        shippingAddress: info.shippingAddress,
+        cityName: info.cityName,
+        stateName: info.stateName,
+        deliverBy: info.deliverBy,
+        deliverAssignBy: info.deliverAssignBy,
+        deliverDate: info.deliverDate,
+        deliveredDate: info.deliveredDate,
+        mailTelephoneNo: info.mailTelephoneNo,
+        shipTelephoneNo: info.shipTelephoneNo,
+      ),
+    );
+  }
+}
+
+class DeliveryDetailReceiveRow extends StatelessWidget {
+  const DeliveryDetailReceiveRow({super.key, required this.info});
+
+  final DeliveryDetailInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    return ReceivePartyListRow(
+      deliveredDate: info.deliveredDate,
+      receivePartyName: info.receivePartyName,
+      receivePartyMobileNo: info.receivePartyMobileNo,
+    );
+  }
+}
 
 class DeliveryInfoMailActions extends StatelessWidget {
   const DeliveryInfoMailActions({
@@ -20,6 +282,8 @@ class DeliveryInfoMailActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mailEnabled =
+        context.watch<GeneralSettingProvider>().isDiamxAppMailSend;
     return Column(
       children: [
         _CircleIconButton(
@@ -27,7 +291,7 @@ class DeliveryInfoMailActions extends StatelessWidget {
           tooltip: 'Delivery info',
           onTap: onInfoTap,
         ),
-        if (showMail) ...[
+        if (showMail && mailEnabled) ...[
           const SizedBox(height: 6),
           _CircleIconButton(
             icon: Icons.mail_outline_rounded,
@@ -40,6 +304,30 @@ class DeliveryInfoMailActions extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class DeliveryMailButton extends StatelessWidget {
+  const DeliveryMailButton({
+    super.key,
+    required this.transactionId,
+    required this.transactionType,
+  });
+
+  final int transactionId;
+  final String transactionType;
+
+  @override
+  Widget build(BuildContext context) {
+    return _CircleIconButton(
+      icon: Icons.mail_outline_rounded,
+      tooltip: 'Send email signature',
+      onTap: () => _confirmAndSendEmail(
+        context: context,
+        transactionId: transactionId,
+        transactionType: transactionType,
+      ),
     );
   }
 }

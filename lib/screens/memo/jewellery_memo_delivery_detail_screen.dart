@@ -9,6 +9,7 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/delivery_module_print.dart';
 import '../../widgets/jewellery_delivery_detail_card.dart';
 
@@ -181,6 +182,11 @@ class _JewelleryMemoDeliveryDetailScreenState
                   if (widget.memo != null)
                     JewelleryDeliveryHeaderCard(
                       data: JewelleryDeliveryHeaderData.fromMemo(widget.memo!),
+                      delivery: DeliveryDetailInfo.fromMemo(
+                        widget.memo!,
+                        transactionType:
+                            DeliveryPrintProvider.jewelleryMemoIssueType,
+                      ),
                     ),
                   if (widget.memo != null) const SizedBox(height: 16),
                   if (_items.isEmpty)
@@ -201,7 +207,10 @@ class _JewelleryMemoDeliveryDetailScreenState
                       (item) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: JewelleryDeliveryItemCard(
-                          item: JewelleryDeliveryItemData.fromMemo(item),
+                          item: JewelleryDeliveryItemData.fromMemo(
+                            item,
+                            amount: item.finalAmt,
+                          ),
                         ),
                       ),
                     ),

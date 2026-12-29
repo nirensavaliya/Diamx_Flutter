@@ -387,15 +387,15 @@ class _JewelleryTransactionsScreenState
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(
-                Icons.hourglass_bottom_rounded,
-                color: AppColors.accentDark,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(
+            //     Icons.hourglass_bottom_rounded,
+            //     color: AppColors.accentDark,
+            //     size: 28,
+            //   ),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,29 +447,37 @@ class _JewelleryTransactionsScreenState
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${hold.holdDate} • ${hold.totalPcs} Pcs • '
-                    '${hold.metalWeight.toStringAsFixed(2)} g • '
-                    '${hold.stoneWeight.toStringAsFixed(2)} ct',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${hold.holdDate} • ${hold.totalPcs} Pcs • '
+                      '${hold.metalWeight.toStringAsFixed(2)} g • '
+                      '${hold.stoneWeight.toStringAsFixed(2)} ct',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '\$${hold.totalAmt.toStringAsFixed(2)}',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '\$${hold.totalAmt.toStringAsFixed(2)}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -550,15 +558,15 @@ class _JewelleryTransactionsScreenState
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(
-                Icons.shopping_cart_rounded,
-                color: AppColors.primary,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(
+            //     Icons.shopping_cart_rounded,
+            //     color: AppColors.primary,
+            //     size: 28,
+            //   ),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,16 +618,20 @@ class _JewelleryTransactionsScreenState
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${sale.saleInvoiceDate} • ${sale.totalQty} Qty • '
-                    '${sale.totalMetalWeight.toStringAsFixed(2)} g • '
-                    '${sale.totalStoneWeight.toStringAsFixed(2)} ct',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${sale.saleInvoiceDate} • ${sale.totalQty} Qty • '
+                      '${sale.totalMetalWeight.toStringAsFixed(2)} g • '
+                      '${sale.totalStoneWeight.toStringAsFixed(2)} ct',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
@@ -629,13 +641,17 @@ class _JewelleryTransactionsScreenState
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  '\$${sale.netAmt.toStringAsFixed(2)}',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: FontFamily.montserratBold,
-                    color: _textPrimary,
-                    fontSize: 11,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '\$${sale.netAmt.toStringAsFixed(2)}',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratBold,
+                      color: _textPrimary,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
                 // if (sale.outstandingAmount > 0) ...[
@@ -724,15 +740,15 @@ class _JewelleryTransactionsScreenState
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: AppColors.primaryLight,
-                size: 30,
-              ),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(
+            //     Icons.auto_awesome_rounded,
+            //     color: AppColors.primaryLight,
+            //     size: 30,
+            //   ),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -784,29 +800,37 @@ class _JewelleryTransactionsScreenState
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${memo.memoDate} • ${memo.totalQty} Qty • '
-                        '${memo.totalMetalWeight.toStringAsFixed(2)} g • '
-                        '${memo.totalStoneWeight.toStringAsFixed(2)} ct',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${memo.memoDate} • ${memo.totalQty} Qty • '
+                          '${memo.totalMetalWeight.toStringAsFixed(2)} g • '
+                          '${memo.totalStoneWeight.toStringAsFixed(2)} ct',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '\$${memo.netAmt.toStringAsFixed(2)}',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '\$${memo.netAmt.toStringAsFixed(2)}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),

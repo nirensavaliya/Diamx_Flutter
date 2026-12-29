@@ -31,6 +31,10 @@ class ApiService {
   late final Dio _dio;
   bool _isLoggingOut = false;
 
+  /// True while a branch change is logging in again, so a background call still
+  /// using the old token cannot log the user out.
+  bool pauseAutoLogout = false;
+
   void _createDio() {
     _dio = Dio(
       BaseOptions(
@@ -120,13 +124,14 @@ class ApiService {
   }
 
   Future<void> _forceLogoutIfNeeded(String path) async {
-    if (_shouldSkipAutoLogout(path) || _isLoggingOut) return;
+    if (_shouldSkipAutoLogout(path) || _isLoggingOut || pauseAutoLogout) return;
 
     _isLoggingOut = true;
     debugPrint('⚠️ Session expired / 401 → Auto logout');
 
     try {
       await GetStorageData.removeData(GetStorageData.loginData);
+      await GetStorageData.removeData(GetStorageData.loginPassword);
       await GetStorageData.removeData(GetStorageData.formPermissions);
       await GetStorageData.removeData(GetStorageData.token);
       await GetStorageData.removeData(GetStorageData.userId);

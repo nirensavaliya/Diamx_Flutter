@@ -9,6 +9,7 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/delivery_module_print.dart';
 import '../../widgets/jewellery_delivery_detail_card.dart';
 
@@ -183,6 +184,11 @@ class _JewelleryInvoiceDeliveryDetailScreenState
                       data: JewelleryDeliveryHeaderData.fromInvoice(
                         widget.invoice!,
                       ),
+                      delivery: DeliveryDetailInfo.fromInvoice(
+                        widget.invoice!,
+                        transactionType:
+                            DeliveryPrintProvider.jewellerySalesInvoiceType,
+                      ),
                     ),
                   if (widget.invoice != null) const SizedBox(height: 16),
                   if (_items.isEmpty)
@@ -203,7 +209,10 @@ class _JewelleryInvoiceDeliveryDetailScreenState
                       (item) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: JewelleryDeliveryItemCard(
-                          item: JewelleryDeliveryItemData.fromInvoice(item),
+                          item: JewelleryDeliveryItemData.fromInvoice(
+                            item,
+                            amount: item.finalAmt,
+                          ),
                         ),
                       ),
                     ),

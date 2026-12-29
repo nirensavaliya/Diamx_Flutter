@@ -6,6 +6,7 @@ import 'package:get_storage/get_storage.dart';
 /// <<< To store data in phone storage --------- >>>
 class GetStorageData {
   static String loginData = "LoginData";
+  static String loginPassword = "LoginPassword";
   static String formPermissions = "FormPermissions";
   static String diamxAppMailSend = "DiamxAppMailSend";
   static String userId = "userId";
@@ -119,6 +120,7 @@ class GetStorageData {
   /// Login session poori tarah clear karta hai (token, login data, permissions, admin flag).
   static Future<void> clearLoginSession() async {
     await removeData(loginData);
+    await removeData(loginPassword);
     await removeData(formPermissions);
     await removeData(diamxAppMailSend);
     await removeData(token);

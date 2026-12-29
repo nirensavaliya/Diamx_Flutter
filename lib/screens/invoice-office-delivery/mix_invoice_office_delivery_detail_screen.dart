@@ -9,6 +9,7 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/delivery_module_print.dart';
 import '../../widgets/mix_rough_delivery_detail_card.dart';
 
@@ -109,10 +110,41 @@ class _MixInvoiceOfficeDeliveryDetailScreenState
 
   MixRoughDeliveryHeaderData? get _header {
     if (widget.invoice != null) {
-      return MixRoughDeliveryHeaderData.fromInvoice(widget.invoice!);
+      final invoice = widget.invoice!;
+      final header = MixRoughDeliveryHeaderData.fromInvoice(invoice);
+      return MixRoughDeliveryHeaderData(
+        title: header.title,
+        number: header.number,
+        dateLabel: header.dateLabel,
+        entryBy: header.entryBy,
+        metaLine: header.metaLine,
+        statusLabel: header.statusLabel,
+        isPending: header.isPending,
+        totalPcs: header.totalPcs,
+        totalCtc: header.totalCtc,
+        pricePerCtc: invoice.pricePerCts,
+        totalAmt: header.totalAmt,
+        currencyName: header.currencyName,
+        isInvoice: header.isInvoice,
+      );
     }
     if (_items.isEmpty) return null;
     return MixRoughDeliveryHeaderData.fromMixInvoiceItems(_items);
+  }
+
+  DeliveryDetailInfo? get _delivery {
+    const type = DeliveryPrintProvider.mixSalesInvoiceType;
+    if (widget.invoice != null) {
+      return DeliveryDetailInfo.fromInvoice(
+        widget.invoice!,
+        transactionType: type,
+      );
+    }
+    if (_items.isEmpty) return null;
+    return DeliveryDetailInfo.fromMixInvoice(
+      _items.first,
+      transactionType: type,
+    );
   }
 
   @override
@@ -184,7 +216,11 @@ class _MixInvoiceOfficeDeliveryDetailScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                 children: [
-                  if (header != null) MixRoughDeliveryHeaderCard(data: header),
+                  if (header != null)
+                    MixRoughDeliveryHeaderCard(
+                      data: header,
+                      delivery: _delivery,
+                    ),
                   if (header != null) const SizedBox(height: 16),
                   if (_items.isEmpty)
                     Padding(

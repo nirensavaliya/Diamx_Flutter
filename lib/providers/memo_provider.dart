@@ -20,6 +20,7 @@ class MemoProvider extends ChangeNotifier {
     bool bootstrap = true,
     String initialDeliveredStatus = 'PENDING',
   }) : apiService = apiService ?? ApiService.shared(),
+       _defaultDeliveredStatus = _normalizeDeliveredStatus(initialDeliveredStatus),
        _selectedDeliveredStatus = _normalizeDeliveredStatus(initialDeliveredStatus) {
     searchController.addListener(_filterMemos);
     if (bootstrap) {
@@ -42,6 +43,7 @@ class MemoProvider extends ChangeNotifier {
   String? _memosError;
   List<Party> _parties = [];
   Party? _selectedParty;
+  final String _defaultDeliveredStatus;
   String _selectedDeliveredStatus;
   double _totalPcs = 0;
   double _totalRate = 0;
@@ -126,6 +128,8 @@ class MemoProvider extends ChangeNotifier {
   Future<void> setActiveModule(String moduleId) async {
     if (_activeModule == moduleId) return;
     _activeModule = moduleId;
+    _selectedParty = null;
+    _selectedDeliveredStatus = _defaultDeliveredStatus;
     searchController.clear();
     notifyListeners();
 
@@ -159,12 +163,10 @@ class MemoProvider extends ChangeNotifier {
   }
 
   // Summary chips: active tab ke hisaab se
-  double get _jTotalAmt => _filteredJewellery.fold(
-        0.0,
-        (s, e) => s + (e.dollarPrice != 0 ? e.dollarPrice : e.pendingAmount),
-      );
+  double get _jTotalAmt =>
+      _filteredJewellery.fold(0.0, (s, e) => s + e.dollarPrice);
   double get _jTotalCts =>
-      _filteredJewellery.fold(0.0, (s, e) => s + e.totalCarat);
+      _filteredJewellery.fold(0.0, (s, e) => s + e.totalStoneWeight);
   double get _jTotalMetalWeight =>
       _filteredJewellery.fold(0.0, (s, e) => s + e.totalMetalWeight);
   double get _mTotalAmt => _filteredMix.fold(0.0, (s, e) => s + e.finalAmt);
@@ -183,7 +185,7 @@ class MemoProvider extends ChangeNotifier {
       _filteredRough.fold(0.0, (s, e) => s + e.totalPcs);
   double get _rPricePerCts => _weightedPricePerCts(
         _filteredRough,
-        (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
+        (e) => e.pricePerCts,
         (e) => e.totalCts,
       );
 
@@ -875,10 +877,13 @@ class MemoProvider extends ChangeNotifier {
     }
 
     if (raw is Map<String, dynamic>) {
-      return MemoIssueSummaryResponse.fromJson(raw);
+      return MemoIssueSummaryResponse.fromJson(raw, totalAmtOnly: true);
     }
     if (raw is Map) {
-      return MemoIssueSummaryResponse.fromJson(Map<String, dynamic>.from(raw));
+      return MemoIssueSummaryResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+        totalAmtOnly: true,
+      );
     }
 
     return const MemoIssueSummaryResponse(

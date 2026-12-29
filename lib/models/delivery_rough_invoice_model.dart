@@ -22,6 +22,9 @@ class RoughInvoiceDeliveryItem {
   final String clarity;
   final String diamondType;
   final String growthType;
+  final String deliveredDate;
+  final String receivePartyName;
+  final String receivePartyMobileNo;
   final String sellerName;
   final String deliveredStatus;
   final int pcs;
@@ -29,6 +32,7 @@ class RoughInvoiceDeliveryItem {
   final double perCtsPrice;
   final double pricePerCts;
   final double totalAmt;
+  final double totalPrice;
   final int pendingPcs;
   final double pendingCts;
   final double pendingPricePerCts;
@@ -38,6 +42,15 @@ class RoughInvoiceDeliveryItem {
   final double returnPricePerCts;
   final double returnAmt;
   final double totalPerCtsPrice;
+  final int detailPcs;
+  final double detailCts;
+  final String billingAddress;
+  final String shippingAddress;
+  final String cityName;
+  final String stateName;
+  final String deliverBy;
+  final String deliverAssignBy;
+  final String deliverDate;
 
   const RoughInvoiceDeliveryItem({
     required this.roughSalesId,
@@ -58,6 +71,9 @@ class RoughInvoiceDeliveryItem {
     this.clarity = '',
     this.diamondType = '',
     this.growthType = '',
+    this.deliveredDate = '',
+    this.receivePartyName = '',
+    this.receivePartyMobileNo = '',
     required this.sellerName,
     this.deliveredStatus = '',
     required this.pcs,
@@ -74,6 +90,16 @@ class RoughInvoiceDeliveryItem {
     required this.returnPricePerCts,
     required this.returnAmt,
     required this.totalPerCtsPrice,
+    required this.totalPrice,
+    this.detailPcs = 0,
+    this.detailCts = 0,
+    this.billingAddress = '',
+    this.shippingAddress = '',
+    this.cityName = '',
+    this.stateName = '',
+    this.deliverBy = '',
+    this.deliverAssignBy = '',
+    this.deliverDate = '',
   });
 
   factory RoughInvoiceDeliveryItem.fromJson(Map<String, dynamic> j) {
@@ -100,18 +126,23 @@ class RoughInvoiceDeliveryItem {
       growthType: _s(j['Growth_Type']).isNotEmpty
           ? _s(j['Growth_Type'])
           : _s(j['GrowthType']),
+      deliveredDate: _s(j['Delivered_Date']).isNotEmpty
+          ? _s(j['Delivered_Date'])
+          : _s(j['Receive_Date']),
+      receivePartyName: _s(j['Receive_Party_Name']),
+      receivePartyMobileNo: _s(j['Receive_Party_MobileNo']),
       sellerName: _s(j['Seller_Name']).isNotEmpty
           ? _s(j['Seller_Name'])
           : _s(j['Party_Name']),
       deliveredStatus: _s(j['Delivered_Status']).isNotEmpty
           ? _s(j['Delivered_Status'])
           : _s(j['DeliveredStatus']),
-      pcs: _i(j['Pcs']) != 0 ? _i(j['Pcs']) : _i(j['Total_Pcs']),
-      cts: _d(j['Cts']) != 0 ? _d(j['Cts']) : _d(j['Total_Cts']),
+      pcs: _i(j['Total_Pcs']),
+      cts: _d(j['Total_Cts']),
       perCtsPrice: _d(j['PerCts_Price']),
       pricePerCts: _d(j['Price_Per_Cts']) != 0
           ? _d(j['Price_Per_Cts'])
-          : _d(j['PerCts_Price']),
+          : _d(j['Price_Per_Cts']),
       totalAmt: _d(j['Total_Amt']),
       pendingPcs: _i(j['Pending_Pcs']),
       pendingCts: _d(j['Pending_Cts']),
@@ -122,13 +153,23 @@ class RoughInvoiceDeliveryItem {
       returnPricePerCts: _d(j['Return_Price_Per_Cts']),
       returnAmt: _d(j['Return_Amt']),
       totalPerCtsPrice: _d(j['TotalPerCts_Price']),
+      totalPrice: _d(j['Total_Price']),
+      detailPcs: _i(j['Pcs']),
+      detailCts: _d(j['Cts']),
+      billingAddress: _s(j['BillingAddress']),
+      shippingAddress: _s(j['ShippingAddress']),
+      cityName: _s(j['City_Name']),
+      stateName: _s(j['State_Name']),
+      deliverBy: _s(j['Deliver_By']),
+      deliverAssignBy: _s(j['Deliver_Assign_By']),
+      deliverDate: _s(j['Deliver_Date']),
     );
   }
 
   double get displayRate => pendingPricePerCts != 0
       ? pendingPricePerCts
       : (totalPerCtsPrice != 0 ? totalPerCtsPrice : perCtsPrice);
-  double get displayAmt => pendingAmt != 0 ? pendingAmt : totalAmt;
+  double get displayAmt => totalAmt;
   String get displayLot =>
       lotName.isNotEmpty ? lotName : (mainLotNo.isNotEmpty ? mainLotNo : rejeCateName);
   String get statusLabel {

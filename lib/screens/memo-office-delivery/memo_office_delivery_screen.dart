@@ -523,7 +523,7 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                         onDownload: () =>
                                             _downloadDeliveredPdf(memo),
                                         onTap: () async {
-                                          await Navigator.push(
+                                          final result = await Navigator.push(
                                             context,
                                             MaterialPageRoute(
                                               builder: (_) =>
@@ -539,7 +539,10 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                               ),
                                             ),
                                           );
-                                          if (!context.mounted) return;
+                                          if (!context.mounted ||
+                                              result != true) {
+                                            return;
+                                          }
                                           await context
                                               .read<
                                                   MemoOfficeDeliveryProvider>()
@@ -613,7 +616,7 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                         onDownload: () =>
                                             _downloadDeliveredPdf(memo),
                                         onTap: () async {
-                                          await Navigator.push(
+                                          final result = await Navigator.push(
                                             context,
                                             MaterialPageRoute(
                                               builder: (_) =>
@@ -629,7 +632,10 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                               ),
                                             ),
                                           );
-                                          if (!context.mounted) return;
+                                          if (!context.mounted ||
+                                              result != true) {
+                                            return;
+                                          }
                                           await context
                                               .read<
                                                   MemoOfficeDeliveryProvider>()
@@ -706,7 +712,7 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                         onDownload: () =>
                                             _downloadDeliveredPdf(memo),
                                         onTap: () async {
-                                          await Navigator.push(
+                                          final result = await Navigator.push(
                                             context,
                                             MaterialPageRoute(
                                               builder: (_) =>
@@ -722,7 +728,10 @@ class _MemoOfficeDeliveryScreenState extends State<MemoOfficeDeliveryScreen> {
                                               ),
                                             ),
                                           );
-                                          if (!context.mounted) return;
+                                          if (!context.mounted ||
+                                              result != true) {
+                                            return;
+                                          }
                                           await context
                                               .read<
                                                   MemoOfficeDeliveryProvider>()
@@ -877,7 +886,7 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Amt',
+                  label: 'T. Amt',
                   value: _formatNumber(provider.summaryAmt),
                   color: AppColors.success,
                 ),
@@ -923,11 +932,17 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total CTC',
-                  value: _formatNumber(provider.summaryCts),
-                  secondaryLabel: 'Total Pcs',
-                  secondaryValue: _formatNumber(provider.summaryPcs),
+                  label: 'T. CTS',
+                  value: provider.summaryCts.toStringAsFixed(3),
                   color: AppColors.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SummaryChip(
+                  label: 'T. Pcs',
+                  value: provider.summaryPcs.toStringAsFixed(0),
+                  color: AppColors.blue,
                 ),
               ),
             ],
@@ -945,7 +960,7 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Amt',
+                  label: 'T. Amt',
                   value: _formatNumber(provider.summaryAmt),
                   color: AppColors.success,
                 ),
@@ -982,7 +997,7 @@ class _SummarySection extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryChip(
-                label: 'Total Amt',
+                label: 'T. Amt',
                 value: _formatNumber(provider.summaryAmt),
                 color: AppColors.primaryDark,
               ),
@@ -990,7 +1005,7 @@ class _SummarySection extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _SummaryChip(
-                label: 'Total CTC',
+                label: 'T. CTC',
                 value: _formatNumber(provider.summaryCts),
                 color: AppColors.accent,
               ),
@@ -1039,12 +1054,12 @@ class _SummaryChip extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
+              // Container(
+              //   width: 7,
+              //   height: 7,
+              //   decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              // ),
+              // const SizedBox(width: 6),
               Text(
                 value,
                 style: TextStyle(
@@ -1062,7 +1077,7 @@ class _SummaryChip extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: FontFamily.montserratMedium,
                     color: AppColors.textSecondary,
-                    fontSize: 10,
+                    fontSize: 9,
                   ),
                 ),
               ),
@@ -1132,11 +1147,13 @@ class _MemoCard extends StatelessWidget {
     final pcsValue = memo.totalPcs > 0
         ? _formatNumber(memo.totalPcs)
         : memo.pendingStone.toString();
+    final wholePcsValue = memo.totalPcs > 0
+        ? memo.totalPcs.toStringAsFixed(0)
+        : memo.pendingStone.toString();
     final finalAmt = memo.dollarPrice != 0
         ? memo.dollarPrice
         : (memo.total != 0 ? memo.total : memo.pendingAmount);
-    final showMail = isDelivered &&
-        context.watch<GeneralSettingProvider>().isDiamxAppMailSend;
+    final showMail = isDelivered;
 
     return Material(
       color: AppColors.surface,
@@ -1310,19 +1327,19 @@ class _MemoCard extends StatelessWidget {
                             Expanded(
                               child: _PriceColumn(
                                 label: 'Total Pcs',
-                                value: pcsValue,
+                                value: memo.totalQty.toStringAsFixed(0),
                               ),
                             ),
                             Expanded(
                               child: _PriceColumn(
-                                label: 'Total Metal Weight',
+                                label: 'T. M. Weight',
                                 value: memo.totalMetalWeight.toStringAsFixed(2),
                               ),
                             ),
                             Expanded(
                               child: _PriceColumn(
-                                label: 'Total Stone Weight',
-                                value: memo.totalCarat.toStringAsFixed(3),
+                                label: 'T. S. Weight',
+                                value: memo.totalStoneWeight.toStringAsFixed(3),
                               ),
                             ),
                             Expanded(
@@ -1336,12 +1353,12 @@ class _MemoCard extends StatelessWidget {
                             Expanded(
                               child: _PriceColumn(
                                 label: 'T. Pcs',
-                                value: pcsValue,
+                                value: wholePcsValue,
                               ),
                             ),
                             Expanded(
                               child: _PriceColumn(
-                                label: 'T. CTC',
+                                label: 'T. CTS',
                                 value: memo.totalCarat.toStringAsFixed(3),
                               ),
                             ),
@@ -1431,8 +1448,7 @@ class _MemoCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (showMail)
-                        ReceivePartyListRow(
+                      ReceivePartyListRow(
                           deliveredDate: memo.deliveredDate,
                           receivePartyName: memo.receivePartyName,
                           receivePartyMobileNo: memo.receivePartyMobileNo,

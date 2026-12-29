@@ -211,7 +211,7 @@ Future<bool> runDeliveryModulePrint({
             : 'Unable to generate PDF. Please try again.',
         isSuccess: false,
       );
-      return false;
+      return printProvider.pdfUrlMissing;
     }
 
     final url = printProvider.lastPdfUrl;
@@ -222,7 +222,7 @@ Future<bool> runDeliveryModulePrint({
         message: 'PDF url not found.',
         isSuccess: false,
       );
-      return false;
+      return true;
     }
 
     onBusy(false, '');

@@ -22,6 +22,8 @@ class InvoiceProvider extends ChangeNotifier {
     bool bootstrap = true,
     String initialDeliveredStatus = 'PENDING',
   }) : apiService = apiService ?? ApiService.shared(),
+       _defaultDeliveredStatus =
+           _normalizeDeliveredStatus(initialDeliveredStatus),
        _selectedDeliveredStatus =
            _normalizeDeliveredStatus(initialDeliveredStatus) {
     searchController.addListener(_filterInvoices);
@@ -45,6 +47,7 @@ class InvoiceProvider extends ChangeNotifier {
   String? _invoicesError;
   List<Party> _parties = [];
   Party? _selectedParty;
+  final String _defaultDeliveredStatus;
   String _selectedDeliveredStatus;  int _totalCount = 0;
   double _totalPcs = 0;
   double _totalRate = 0;
@@ -133,7 +136,7 @@ class InvoiceProvider extends ChangeNotifier {
   double get _jTotalAmt =>
       _filteredJewellery.fold(0.0, (s, e) => s + e.listGrandTotal);
   double get _jTotalCts =>
-      _filteredJewellery.fold(0.0, (s, e) => s + e.totalCarat);
+      _filteredJewellery.fold(0.0, (s, e) => s + e.totalStoneWeight);
   double get _jTotalMetalWeight =>
       _filteredJewellery.fold(0.0, (s, e) => s + e.totalMetalWeight);
   double get _mTotalAmt => _filteredMix.fold(0.0, (s, e) => s + e.finalAmt);
@@ -141,16 +144,16 @@ class InvoiceProvider extends ChangeNotifier {
   double get _mTotalPcs => _filteredMix.fold(0.0, (s, e) => s + e.pcs);
   double get _mPricePerCts => _weightedPricePerCts(
         _filteredMix,
-        (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
+        (e) => e.pricePerCts,
         (e) => e.cts,
       );
   double get _rTotalAmt =>
-      _filteredRough.fold(0.0, (s, e) => s + e.displayAmt);
+      _filteredRough.fold(0.0, (s, e) => s + e.totalPrice);
   double get _rTotalCts => _filteredRough.fold(0.0, (s, e) => s + e.cts);
   double get _rTotalPcs => _filteredRough.fold(0.0, (s, e) => s + e.pcs);
   double get _rPricePerCts => _weightedPricePerCts(
         _filteredRough,
-        (e) => e.pricePerCts != 0 ? e.pricePerCts : e.displayRate,
+        (e) => e.pricePerCts,
         (e) => e.cts,
       );
 
@@ -200,6 +203,8 @@ class InvoiceProvider extends ChangeNotifier {
   Future<void> setActiveModule(String moduleId) async {
     if (_activeModule == moduleId) return;
     _activeModule = moduleId;
+    _selectedParty = null;
+    _selectedDeliveredStatus = _defaultDeliveredStatus;
     searchController.clear();
     notifyListeners();
 
@@ -876,10 +881,13 @@ class InvoiceProvider extends ChangeNotifier {
     }
 
     if (raw is Map<String, dynamic>) {
-      return InvoiceSummaryResponse.fromJson(raw);
+      return InvoiceSummaryResponse.fromJson(raw, totalAmtOnly: true);
     }
     if (raw is Map) {
-      return InvoiceSummaryResponse.fromJson(Map<String, dynamic>.from(raw));
+      return InvoiceSummaryResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+        totalAmtOnly: true,
+      );
     }
 
     return const InvoiceSummaryResponse(

@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../constant/api_constants.dart';
 import '../models/branch.dart';
 import '../models/login.dart';
 import '../services/api_service.dart';
 import '../services/client_code_storage.dart';
 import '../services/get_stroage_data.dart';
+import 'permission_provider.dart';
 
 class BranchSessionProvider extends ChangeNotifier {
   BranchSessionProvider({
@@ -23,8 +25,11 @@ class BranchSessionProvider extends ChangeNotifier {
   String _branchName = '';
   int _departmentId = 0;
   String _departmentName = '';
+  int _yearId = 0;
+  String _yearName = '';
   List<Branch> _branches = [];
   List<LoginDepartment> _departments = [];
+  List<LoginYear> _years = [];
   bool _isLoading = false;
   String? _error;
   Future<void>? _loadBranchesFuture;
@@ -33,8 +38,11 @@ class BranchSessionProvider extends ChangeNotifier {
   String get branchName => _branchName;
   int get departmentId => _departmentId;
   String get departmentName => _departmentName;
+  int get yearId => _yearId;
+  String get yearName => _yearName;
   List<Branch> get branches => List.unmodifiable(_branches);
   List<LoginDepartment> get departments => List.unmodifiable(_departments);
+  List<LoginYear> get years => List.unmodifiable(_years);
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -44,7 +52,10 @@ class BranchSessionProvider extends ChangeNotifier {
     _branchName = loginUser?.branchName.trim() ?? '';
     _departmentId = loginUser?.departmentId ?? 0;
     _departmentName = loginUser?.departmentName.trim() ?? '';
+    _yearId = loginUser?.yearId ?? 0;
+    _yearName = loginUser?.yearName.trim() ?? '';
     _departments = _readDepartments();
+    _years = _readYears();
     _printDepartments('reload');
     if (notify) notifyListeners();
   }
@@ -64,6 +75,11 @@ class BranchSessionProvider extends ChangeNotifier {
       );
     }
     return List<LoginDepartment>.unmodifiable(_departments);
+  }
+
+  List<LoginYear> yearsForPicker() {
+    final active = _years.where((year) => year.isActive).toList();
+    return List<LoginYear>.unmodifiable(active.isNotEmpty ? active : _years);
   }
 
   Future<void> loadBranches() {
@@ -114,72 +130,95 @@ class BranchSessionProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> changeBranch(Branch branch) async {
-    final loginJson = _readLoginJson();
-    if (loginJson == null) return false;
+  /// Password saved at login, or empty for users who logged in before the app
+  /// started saving it.
+  String get savedPassword =>
+      GetStorageData.readString(GetStorageData.loginPassword)?.toString() ?? '';
 
-    final loginMap = loginJson['login'] is Map
-        ? Map<String, dynamic>.from(loginJson['login'] as Map)
-        : null;
-    if (loginMap == null) return false;
-
-    loginMap['Branch_Id'] = branch.ledgerId;
-    loginMap['Branch_Name'] = branch.displayName;
-    if (branch.defaultStockLocationId > 0) {
-      loginMap['DefaultStockLocationID'] = branch.defaultStockLocationId;
-    }
-    final location = branch.location?.trim() ?? '';
-    if (location.isNotEmpty) {
-      loginMap['Loaction'] = location;
-    }
-    if (branch.currencyName.trim().isNotEmpty) {
-      loginMap['Currency_Name'] = branch.currencyName.trim();
-    }
-    if (branch.currencyId > 0) {
-      loginMap['Base_Currency'] = branch.baseCurrency ?? branch.currencyId;
-      loginMap['Stock_Currency_ID'] =
-          branch.stockCurrencyId ?? branch.currencyId;
+  /// Logs in again on [branch] and replaces the saved login JSON.
+  /// Returns null on success, otherwise the error to show. On failure the
+  /// current login and branch stay as they are.
+  Future<String?> changeBranch(
+    Branch branch, {
+    required String password,
+  }) async {
+    const genericError = 'Unable to change branch. Please try again.';
+    final loginUser = _readLoginUser();
+    final productId = await clientCodeStorage.getClientCode();
+    if (loginUser == null || productId == null || productId.isEmpty) {
+      return genericError;
     }
 
-    loginJson['login'] = loginMap;
+    apiService.pauseAutoLogout = true;
+    try {
+      final raw = (await apiService.postRequest(
+        ApiConstants.login,
+        data: {
+          'loginModel': {
+            'LoginName': loginUser.loginName,
+            'Password': password,
+            'BranchID': branch.ledgerId,
+            'OTP': 0,
+            'UserOTP': 0,
+          },
+          'Product_ID': productId,
+        },
+      ))
+          .data;
+      if (raw is! Map) return genericError;
+
+      final response =
+          LoginApiResponse.fromJson(Map<String, dynamic>.from(raw));
+      final result = response.result;
+      if (!response.isLoginSuccess || result == null) {
+        // The saved password may be outdated, so ask for it next time.
+        await GetStorageData.removeData(GetStorageData.loginPassword);
+        if (response.error.isNotEmpty) return response.error;
+        return response.message.isNotEmpty ? response.message : genericError;
+      }
+
+      await _saveLogin(result, password);
+      await _loadPermissions(result.login, productId);
+      reloadFromStorage();
+      return null;
+    } catch (error) {
+      debugPrint('Branch change login failed: $error');
+      return genericError;
+    } finally {
+      apiService.pauseAutoLogout = false;
+    }
+  }
+
+  Future<void> _saveLogin(LoginResult result, String password) async {
+    final user = result.login;
     await GetStorageData.saveString(
       GetStorageData.loginData,
-      jsonEncode(loginJson),
+      jsonEncode(result.toJson()),
     );
-    if (branch.currencyName.trim().isNotEmpty) {
-      await GetStorageData.saveString(
-        GetStorageData.currencyCode,
-        branch.currencyName.trim(),
-      );
+    await GetStorageData.saveString(GetStorageData.token, user.loginToken);
+    await GetStorageData.saveString(
+      GetStorageData.userId,
+      user.userId.toString(),
+    );
+    await GetStorageData.saveString(
+      GetStorageData.currencyCode,
+      user.currencyName,
+    );
+    await GetStorageData.saveString(GetStorageData.loginPassword, password);
+  }
+
+  Future<void> _loadPermissions(LoginUser user, String productId) async {
+    try {
+      final response = await PermissionProvider(
+        apiService: apiService,
+        bootstrap: false,
+      ).fetchUserPermissions(loginUser: user, productId: productId);
+      if (response.isPermissionSuccess) {
+        await PermissionProvider.savePermissions(response.permissions);
+      }
+    } catch (error) {
+      debugPrint('Branch change permissions failed: $error');
     }
-
-    _branchId = branch.ledgerId;
-    _branchName = branch.displayName;
-    _departments = _readDepartments();
-
-    final branchDepartments = _departments
-        .where((department) => department.branchId == branch.ledgerId)
-        .toList();
-    final currentStillValid = branchDepartments.any(
-      (department) => department.departmentId == _departmentId,
-    );
-    if (branchDepartments.isNotEmpty && !currentStillValid) {
-      final next = branchDepartments.firstWhere(
-        (department) => department.isDefault,
-        orElse: () => branchDepartments.first,
-      );
-      await _writeDepartment(next);
-    } else {
-      _departmentId = _readLoginUser()?.departmentId ?? _departmentId;
-      _departmentName = _readLoginUser()?.departmentName.trim() ?? _departmentName;
-    }
-
-    debugPrint(
-      'Branch changed → ${branch.displayName} (${branch.ledgerId}), '
-      'department=$_departmentId $_departmentName',
-    );
-    notifyListeners();
-    return true;
   }
 
   Future<bool> changeDepartment(LoginDepartment department) async {
@@ -189,6 +228,37 @@ class BranchSessionProvider extends ChangeNotifier {
       'Department changed → ${department.departmentName} '
       '(${department.departmentId}), branch=${department.branchId}',
     );
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> changeYear(LoginYear year) async {
+    final loginJson = _readLoginJson();
+    if (loginJson == null) return false;
+
+    final loginMap = loginJson['login'] is Map
+        ? Map<String, dynamic>.from(loginJson['login'] as Map)
+        : null;
+    if (loginMap == null) return false;
+
+    loginMap['YearID'] = year.id;
+    loginMap['YearName'] = year.yearName;
+    if (year.fromDate.trim().isNotEmpty) {
+      loginMap['FromYear'] = year.fromDate.trim();
+    }
+    if (year.toDate.trim().isNotEmpty) {
+      loginMap['ToYear'] = year.toDate.trim();
+    }
+
+    loginJson['login'] = loginMap;
+    await GetStorageData.saveString(
+      GetStorageData.loginData,
+      jsonEncode(loginJson),
+    );
+
+    _yearId = year.id;
+    _yearName = year.yearName.trim();
+    debugPrint('Year changed → ${year.yearName} (${year.id})');
     notifyListeners();
     return true;
   }
@@ -224,6 +294,16 @@ class BranchSessionProvider extends ChangeNotifier {
     if (json == null) return const [];
     try {
       return LoginResult.fromJson(json).departmentList;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<LoginYear> _readYears() {
+    final json = _readLoginJson();
+    if (json == null) return const [];
+    try {
+      return LoginResult.fromJson(json).yearList;
     } catch (_) {
       return const [];
     }

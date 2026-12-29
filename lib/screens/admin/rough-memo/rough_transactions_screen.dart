@@ -376,12 +376,12 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(Icons.hexagon_outlined,
-                  color: AppColors.primaryLight, size: 30),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(Icons.hexagon_outlined,
+            //       color: AppColors.primaryLight, size: 30),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,12 +464,12 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(Icons.shopping_cart_rounded,
-                  color: AppColors.primary, size: 28),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(Icons.shopping_cart_rounded,
+            //       color: AppColors.primary, size: 28),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,24 +573,32 @@ class _RoughTransactionsScreenState extends State<RoughTransactionsScreen> {
     ),
   );
 
-  Widget _metaText(String text) => Text(
-    text,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      fontFamily: FontFamily.montserratRegular,
-      color: _textSecondary,
-      fontSize: 9,
+  Widget _metaText(String text) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: FontFamily.montserratRegular,
+        color: _textSecondary,
+        fontSize: 9,
+      ),
     ),
   );
 
-  Widget _amountText(String text) => Text(
-    text,
-    maxLines: 1,
-    style: TextStyle(
-      fontFamily: FontFamily.montserratBold,
-      color: _textPrimary,
-      fontSize: 11,
+  Widget _amountText(String text) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerRight,
+    child: Text(
+      text,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: FontFamily.montserratBold,
+        color: _textPrimary,
+        fontSize: 11,
+      ),
     ),
   );
 

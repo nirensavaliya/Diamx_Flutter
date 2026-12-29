@@ -2,6 +2,7 @@ double _d(dynamic v) =>
     v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
+String _phone(dynamic v) => _s(v) == '0' ? '' : _s(v);
 
 class MixMemoDeliveryItem {
   final int memoId;
@@ -31,6 +32,9 @@ class MixMemoDeliveryItem {
   final String shade;
   final String diamondType;
   final String growthType;
+  final String deliveredDate;
+  final String receivePartyName;
+  final String receivePartyMobileNo;
   final String category;
   final String billType;
   final String currencyName;
@@ -41,6 +45,18 @@ class MixMemoDeliveryItem {
   final String billingAddress;
   final String shippingCompanyName;
   final String shippingAddress;
+  final double totalCarat;
+  final double totalPcs;
+  final double totalAmt;
+  final double detailPcs;
+  final double detailCts;
+  final String cityName;
+  final String stateName;
+  final String deliverBy;
+  final String deliverAssignBy;
+  final String deliverDate;
+  final String mailTelephoneNo;
+  final String shipTelephoneNo;
 
   const MixMemoDeliveryItem({
     required this.memoId,
@@ -70,6 +86,9 @@ class MixMemoDeliveryItem {
     required this.shade,
     this.diamondType = '',
     this.growthType = '',
+    this.deliveredDate = '',
+    this.receivePartyName = '',
+    this.receivePartyMobileNo = '',
     this.category = '',
     required this.billType,
     required this.currencyName,
@@ -80,10 +99,27 @@ class MixMemoDeliveryItem {
     required this.billingAddress,
     required this.shippingCompanyName,
     required this.shippingAddress,
+    this.totalCarat = 0,
+    this.totalPcs = 0,
+    required this.totalAmt,
+    this.detailPcs = 0,
+    this.detailCts = 0,
+    this.cityName = '',
+    this.stateName = '',
+    this.deliverBy = '',
+    this.deliverAssignBy = '',
+    this.deliverDate = '',
+    this.mailTelephoneNo = '',
+    this.shipTelephoneNo = '',
   });
 
   factory MixMemoDeliveryItem.fromJson(Map<String, dynamic> j) {
-    final status = _s(j['Satus']).isNotEmpty ? _s(j['Satus']) : _s(j['Status']);
+    final status = [
+      j['Delivered_Status'],
+      j['Satus'],
+      j['Status'],
+      j['Memo_Status'],
+    ].map(_s).firstWhere((v) => v.isNotEmpty, orElse: () => '');
     return MixMemoDeliveryItem(
       memoId: _i(j['Memo_ID']),
       id: _i(j['ID']),
@@ -91,18 +127,16 @@ class MixMemoDeliveryItem {
       partyId: _i(j['Party_ID']),
       partyName: _s(j['Party_Name']),
       packetName: _s(j['Packet_Name']),
-      pcs: _d(j['Pcs']),
-      cts: _d(j['Cts']),
+      pcs: _d(j['Total_Pcs']),
+      cts: _d(j['Total_Carat']),
       pendingPcs: _d(j['Pending_Pcs']),
       pendingCts: _d(j['Pending_Cts']),
       rate: _d(j['Rate']),
-      pricePerCts: _d(j['Price_Per_Cts']) != 0
-          ? _d(j['Price_Per_Cts'])
-          : (_d(j['PendingRate']) != 0 ? _d(j['PendingRate']) : _d(j['Rate'])),
+      pricePerCts: _d(j['Price_Per_Cts']),
       amt: _d(j['Amt']),
       pendingRate: _d(j['PendingRate']),
       pendingAmt: _d(j['PendingAmt']),
-      finalAmt: _d(j['Final_Amt']) != 0 ? _d(j['Final_Amt']) : _d(j['PendingAmt']),
+      finalAmt: _d(j['Total_Amt']),
       status: status,
       memoDate: _s(j['Memo_Date']),
       dueDate: _s(j['DueDate']),
@@ -118,6 +152,11 @@ class MixMemoDeliveryItem {
       growthType: _s(j['Growth_Type']).isNotEmpty
           ? _s(j['Growth_Type'])
           : _s(j['GrowthType']),
+      deliveredDate: _s(j['Delivered_Date']).isNotEmpty
+          ? _s(j['Delivered_Date'])
+          : _s(j['Receive_Date']),
+      receivePartyName: _s(j['Receive_Party_Name']),
+      receivePartyMobileNo: _s(j['Receive_Party_MobileNo']),
       category: _s(j['Category_Name']).isNotEmpty
           ? _s(j['Category_Name'])
           : _s(j['Category']),
@@ -130,8 +169,20 @@ class MixMemoDeliveryItem {
       billingAddress: _s(j['BillingAddress']),
       shippingCompanyName: _s(j['ShippingCompanyName']),
       shippingAddress: _s(j['ShippingAddress']),
+      totalAmt: _d(j['Total_Amt']),
+      detailPcs: _d(j['Pcs']),
+      detailCts: _d(j['Cts']),
+      cityName: _s(j['City_Name']),
+      stateName: _s(j['State_Name']),
+      deliverBy: _s(j['Deliver_By']),
+      deliverAssignBy: _s(j['Deliver_Assign_By']),
+      deliverDate: _s(j['Deliver_Date']),
+      mailTelephoneNo: _phone(j['Mail_Telephone_No']),
+      shipTelephoneNo: _phone(j['ShipTelephoneNo']),
     );
   }
 
-  bool get isPending => status.toUpperCase().contains('PENDING');
+  bool get isPending => status.isEmpty
+      ? pendingPcs > 0 || pendingCts > 0
+      : status.toUpperCase().contains('PENDING');
 }

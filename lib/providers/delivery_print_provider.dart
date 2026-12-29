@@ -53,6 +53,7 @@ class DeliveryPrintProvider extends ChangeNotifier {
   bool _isUploadingSignature = false;
   String? _lastPdfUrl;
   String? _errorMessage;
+  bool _pdfUrlMissing = false;
   String? _signatureMessage;
 
   Uint8List? get signature => _signature;
@@ -69,6 +70,7 @@ class DeliveryPrintProvider extends ChangeNotifier {
       _isGenerating || _isUploadingSignature || _isLoadingPrintList;
   String? get lastPdfUrl => _lastPdfUrl;
   String? get errorMessage => _errorMessage;
+  bool get pdfUrlMissing => _pdfUrlMissing;
   String? get signatureMessage => _signatureMessage;
 
   void selectPrint(PrintTemplate? template) {
@@ -263,6 +265,7 @@ class DeliveryPrintProvider extends ChangeNotifier {
   Future<bool> generatePdf() async {
     _isGenerating = true;
     _errorMessage = null;
+    _pdfUrlMissing = false;
     notifyListeners();
 
     try {
@@ -335,6 +338,7 @@ class DeliveryPrintProvider extends ChangeNotifier {
       final pdfUrl = map['Result']?.toString().trim() ?? '';
       if (pdfUrl.isEmpty) {
         _errorMessage = 'Print PDF url not found';
+        _pdfUrlMissing = true;
         return false;
       }
 

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import '../../models/invoice.dart';
 import '../../models/print_template.dart';
+import '../../providers/delivery_print_provider.dart';
 import '../../providers/invoice_office_delivery_print_provider.dart';
 import '../../providers/invoice_office_delivery_provider.dart';
 import '../../services/api_service.dart';
@@ -17,6 +18,7 @@ import '../../utills/app_toast.dart';
 import '../../utills/pdf_file_helper.dart';
 import '../../widgets/app_loader.dart';
 import '../../widgets/delivery_fit_text.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/receive_party_fields.dart';
 
 class InvoiceOfficeDeliveryDetailScreen extends StatefulWidget {
@@ -144,6 +146,7 @@ class _InvoiceOfficeDeliveryDetailScreenState extends State<InvoiceOfficeDeliver
               : 'Unable to generate PDF. Please try again.',
           isSuccess: false,
         );
+        if (printProvider.pdfUrlMissing) Navigator.pop(context, true);
         return;
       }
 
@@ -155,6 +158,7 @@ class _InvoiceOfficeDeliveryDetailScreenState extends State<InvoiceOfficeDeliver
           message: 'PDF url not found.',
           isSuccess: false,
         );
+        Navigator.pop(context, true);
         return;
       }
 
@@ -426,6 +430,10 @@ class _BillingCard extends StatelessWidget {
     final dateText = invoice.dateLabel.isNotEmpty
         ? invoice.dateLabel
         : _date(invoice.date);
+    final delivery = DeliveryDetailInfo.fromInvoice(
+      invoice,
+      transactionType: DeliveryPrintProvider.salesInvoiceType,
+    );
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 15, 16),
@@ -525,6 +533,8 @@ class _BillingCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
+              DeliveryDetailActions(info: delivery),
             ],
           ),
           const SizedBox(height: 14),
@@ -562,6 +572,7 @@ class _BillingCard extends StatelessWidget {
               ),
             ],
           ),
+          DeliveryDetailReceiveRow(info: delivery),
         ],
       ),
     );

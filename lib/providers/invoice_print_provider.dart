@@ -53,6 +53,7 @@ class InvoicePrintProvider extends ChangeNotifier {
   String? _lastSavedPath;
   String? _lastPdfUrl;
   String? _errorMessage;
+  bool _pdfUrlMissing = false;
   String? _signatureMessage;
   bool _shouldOpenSettings = false;
   String receivePartyName = '';
@@ -77,6 +78,7 @@ class InvoicePrintProvider extends ChangeNotifier {
   String? get lastSavedPath => _lastSavedPath;
   String? get lastPdfUrl => _lastPdfUrl;
   String? get errorMessage => _errorMessage;
+  bool get pdfUrlMissing => _pdfUrlMissing;
   String? get signatureMessage => _signatureMessage;
   bool get shouldOpenSettings => _shouldOpenSettings;
 
@@ -371,6 +373,7 @@ class InvoicePrintProvider extends ChangeNotifier {
 
     _isGenerating = true;
     _errorMessage = null;
+    _pdfUrlMissing = false;
     notifyListeners();
 
     try {
@@ -415,6 +418,7 @@ class InvoicePrintProvider extends ChangeNotifier {
       final pdfUrl = map['Result']?.toString().trim() ?? '';
       if (pdfUrl.isEmpty) {
         _errorMessage = 'Print PDF url not found';
+        _pdfUrlMissing = true;
         return false;
       }
 

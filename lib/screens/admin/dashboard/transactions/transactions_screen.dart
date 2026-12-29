@@ -1102,15 +1102,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(
-                _iconFor(TransactionType.memo),
-                color: color,
-                size: 30,
-              ),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(
+            //     _iconFor(TransactionType.memo),
+            //     color: color,
+            //     size: 30,
+            //   ),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1137,27 +1137,35 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${memo.memoDate} • ${memo.totalPacketPcs} Pcs • ${memo.totalCarat.toStringAsFixed(3)} Cts',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${memo.memoDate} • ${memo.totalPacketPcs} Pcs • ${memo.totalCarat.toStringAsFixed(3)} Cts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '\$${memo.netAmt.toStringAsFixed(2)}',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '\$${memo.netAmt.toStringAsFixed(2)}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -1243,11 +1251,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(_iconFor(TransactionType.sale), color: color, size: 30),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(_iconFor(TransactionType.sale), color: color, size: 30),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1274,27 +1282,35 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${sale.invoiceDate} • ${sale.totalPacketPcs} Pcs • ${sale.totalCarat.toStringAsFixed(3)} Cts',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${sale.invoiceDate} • ${sale.totalPacketPcs} Pcs • ${sale.totalCarat.toStringAsFixed(3)} Cts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              amount,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                amount,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -1376,11 +1392,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         decoration: _cardDecoration(),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(_iconFor(TransactionType.hold), color: color, size: 30),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(_iconFor(TransactionType.hold), color: color, size: 30),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1407,27 +1423,35 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${hold.holdDate} • ${hold.totalStone} Pcs • ${hold.totalCarat.toStringAsFixed(3)} Cts',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${hold.holdDate} • ${hold.totalStone} Pcs • ${hold.totalCarat.toStringAsFixed(3)} Cts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              amount,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                amount,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),

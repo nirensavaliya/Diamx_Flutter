@@ -67,7 +67,9 @@ class CustomAppDrawer extends StatelessWidget {
     final departmentName = branchSession.departmentName.isNotEmpty
         ? branchSession.departmentName
         : (loginUser?.departmentName.trim() ?? '');
-    final yearName = loginUser?.yearName.trim() ?? '';
+    final yearName = branchSession.yearName.isNotEmpty
+        ? branchSession.yearName
+        : (loginUser?.yearName.trim() ?? '');
     final companyName = loginUser?.companyName.trim() ?? '';
 
     final fallbackLine = (adminEmail != null && adminEmail!.trim().isNotEmpty)
@@ -321,13 +323,14 @@ class CustomAppDrawer extends StatelessWidget {
                       : 'Select Department',
                 ),
 
-                if (yearName.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  _headerMetaRow(
-                    icon: Icons.calendar_today_outlined,
-                    label: yearName,
-                  ),
-                ] else if (showFallback) ...[
+                const SizedBox(height: 4),
+
+                _yearSelector(
+                  context,
+                  yearName: yearName.isNotEmpty ? yearName : 'Select Year',
+                ),
+
+                if (showFallback) ...[
                   const SizedBox(height: 4),
                   Text(
                     fallbackLine,
@@ -431,6 +434,160 @@ class CustomAppDrawer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _yearSelector(
+    BuildContext context, {
+    required String yearName,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openYearPicker(context),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  yearName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratMedium,
+                    fontSize: 10,
+                    color: Colors.white.withValues(alpha: 0.88),
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openYearPicker(BuildContext context) async {
+    final session = context.read<BranchSessionProvider>();
+    session.reloadFromStorage();
+    final years = session.yearsForPicker();
+    if (years.isEmpty) {
+      Utils().showToast(
+        context: context,
+        title: 'Error',
+        message: 'No years found',
+        isSuccess: false,
+      );
+      return;
+    }
+
+    final selected = await showModalBottomSheet<LoginYear>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select Year (${years.length})',
+                  style: TextStyle(
+                    fontFamily: FontFamily.montserratBold,
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(sheetContext).size.height * 0.7,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: years.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final year = years[index];
+                      final isSelected = year.id == session.yearId;
+                      final range = [
+                        year.fromDate.trim(),
+                        year.toDate.trim(),
+                      ].where((v) => v.isNotEmpty).join(' - ');
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          year.yearName.trim().isNotEmpty
+                              ? year.yearName.trim()
+                              : '${year.id}',
+                          style: TextStyle(
+                            fontFamily: isSelected
+                                ? FontFamily.montserratSemiBold
+                                : FontFamily.montserratMedium,
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        subtitle: range.isEmpty
+                            ? null
+                            : Text(
+                                range,
+                                style: TextStyle(
+                                  fontFamily: FontFamily.montserratRegular,
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                        trailing: isSelected
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(sheetContext, year),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || !context.mounted) return;
+    if (selected.id == session.yearId) return;
+
+    final changed = await session.changeYear(selected);
+    if (!context.mounted) return;
+    Utils().showToast(
+      context: context,
+      title: changed ? 'Success' : 'Error',
+      message: changed
+          ? 'Year changed to ${selected.yearName}'
+          : 'Unable to change year',
+      isSuccess: changed,
     );
   }
 
@@ -631,43 +788,31 @@ class CustomAppDrawer extends StatelessWidget {
     if (selected == null || !context.mounted) return;
     if (selected.ledgerId == session.branchId) return;
 
-    final changed = await session.changeBranch(selected);
+    var password = session.savedPassword;
+    if (password.isEmpty) {
+      password = await showDialog<String>(
+            context: context,
+            builder: (_) => const _BranchPasswordDialog(),
+          ) ??
+          '';
+      if (password.isEmpty || !context.mounted) return;
+    }
+
+    final permissions = context.read<PermissionProvider>();
+    AppLoader.show(context, message: 'Changing branch...');
+    String? error;
+    try {
+      error = await session.changeBranch(selected, password: password);
+      if (error == null) permissions.reloadFromStorage();
+    } finally {
+      AppLoader.hide();
+    }
     if (!context.mounted) return;
     Utils().showToast(
       context: context,
-      title: changed ? 'Success' : 'Error',
-      message: changed
-          ? 'Branch changed to ${selected.displayName}'
-          : 'Unable to change branch',
-      isSuccess: changed,
-    );
-  }
-
-  Widget _headerMetaRow({
-    required IconData icon,
-    required String label,
-  }) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: 12,
-          color: Colors.white.withValues(alpha: 0.85),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: FontFamily.montserratMedium,
-              fontSize: 10,
-              color: Colors.white.withValues(alpha: 0.88),
-            ),
-          ),
-        ),
-      ],
+      title: error == null ? 'Success' : 'Error',
+      message: error ?? 'Branch changed to ${selected.displayName}',
+      isSuccess: error == null,
     );
   }
 
@@ -815,6 +960,63 @@ class CustomAppDrawer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for the password once when it was not saved at login.
+class _BranchPasswordDialog extends StatefulWidget {
+  const _BranchPasswordDialog();
+
+  @override
+  State<_BranchPasswordDialog> createState() => _BranchPasswordDialogState();
+}
+
+class _BranchPasswordDialogState extends State<_BranchPasswordDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.isEmpty) return;
+    Navigator.pop(context, _controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(
+        'Enter Password',
+        style: TextStyle(
+          fontFamily: FontFamily.montserratBold,
+          color: AppColors.textPrimary,
+          fontSize: 16,
+        ),
+      ),
+      content: TextField(
+        controller: _controller,
+        obscureText: true,
+        autofocus: true,
+        onSubmitted: (_) => _submit(),
+        decoration: const InputDecoration(
+          hintText: 'Your login password',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Continue'),
+        ),
+      ],
     );
   }
 }

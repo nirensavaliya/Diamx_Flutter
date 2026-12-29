@@ -9,6 +9,7 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/delivery_module_print.dart';
 import '../../widgets/jewellery_delivery_detail_card.dart';
 
@@ -182,6 +183,11 @@ class _JewelleryInvoiceOfficeDeliveryDetailScreenState
                     JewelleryDeliveryHeaderCard(
                       data: JewelleryDeliveryHeaderData.fromInvoice(
                         widget.invoice!,
+                      ),
+                      delivery: DeliveryDetailInfo.fromInvoice(
+                        widget.invoice!,
+                        transactionType:
+                            DeliveryPrintProvider.jewellerySalesInvoiceType,
                       ),
                     ),
                   if (widget.invoice != null) const SizedBox(height: 16),

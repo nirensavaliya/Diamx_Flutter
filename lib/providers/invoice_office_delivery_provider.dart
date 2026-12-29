@@ -22,6 +22,8 @@ class InvoiceOfficeDeliveryProvider extends ChangeNotifier {
     bool bootstrap = true,
     String initialDeliveredStatus = 'PENDING',
   }) : apiService = apiService ?? ApiService.shared(),
+       _defaultDeliveredStatus =
+           _normalizeDeliveredStatus(initialDeliveredStatus),
        _selectedDeliveredStatus =
            _normalizeDeliveredStatus(initialDeliveredStatus) {
     searchController.addListener(_filterInvoices);
@@ -45,6 +47,7 @@ ScrollController cOntroller = ScrollController();
   String? _invoicesError;
   List<Party> _parties = [];
   Party? _selectedParty;
+  final String _defaultDeliveredStatus;
   String _selectedDeliveredStatus;  int _totalCount = 0;
   double _totalPcs = 0;
   double _totalRate = 0;
@@ -138,11 +141,6 @@ ScrollController cOntroller = ScrollController();
       rows.fold(0.0, (s, e) => s + e.totalCarat);
   double _modulePcs(List<Invoice> rows) =>
       rows.fold(0.0, (s, e) => s + e.totalPcs);
-  double _modulePricePerCts(List<Invoice> rows) => _weightedPricePerCts(
-        rows,
-        (e) => e.averageRate,
-        (e) => e.totalCarat,
-      );
   double _moduleMetalWeight(List<Invoice> rows) =>
       rows.fold(0.0, (s, e) => s + e.totalMetalWeight);
 
@@ -156,7 +154,9 @@ ScrollController cOntroller = ScrollController();
   double get summaryAmt {
     if (isJewellery) return _moduleAmt(_filteredJewellery);
     if (isMix) return _moduleAmt(_filteredMix);
-    if (isRough) return _moduleAmt(_filteredRough);
+    if (isRough) {
+      return _filteredRough.fold(0.0, (s, e) => s + e.totalPrice);
+    }
     return _totalAmt;
   }
 
@@ -175,8 +175,9 @@ ScrollController cOntroller = ScrollController();
 
   double get summaryMetalWeight =>
       isJewellery ? _moduleMetalWeight(_filteredJewellery) : 0;
-  double get summaryStoneWeight =>
-      isJewellery ? _moduleCts(_filteredJewellery) : summaryCts;
+  double get summaryStoneWeight => isJewellery
+      ? _filteredJewellery.fold(0.0, (s, e) => s + e.totalStoneWeight)
+      : summaryCts;
 
   double get summaryAvgRate {
     final cts = summaryCts;
@@ -187,14 +188,28 @@ ScrollController cOntroller = ScrollController();
   }
 
   double get summaryPricePerCts {
-    if (isMix) return _modulePricePerCts(_filteredMix);
-    if (isRough) return _modulePricePerCts(_filteredRough);
+    if (isMix) {
+      return _weightedPricePerCts(
+        _filteredMix,
+        (e) => e.pricePerCts,
+        (e) => e.totalCarat,
+      );
+    }
+    if (isRough) {
+      return _weightedPricePerCts(
+        _filteredRough,
+        (e) => e.pricePerCts,
+        (e) => e.totalCarat,
+      );
+    }
     return 0;
   }
 
   Future<void> setActiveModule(String moduleId) async {
     if (_activeModule == moduleId) return;
     _activeModule = moduleId;
+    _selectedParty = null;
+    _selectedDeliveredStatus = _defaultDeliveredStatus;
     searchController.clear();
     notifyListeners();
 
@@ -735,7 +750,7 @@ ScrollController cOntroller = ScrollController();
 
   /// Mix office list/detail uses FormType OFFICE; Rough uses blank FormType.
   static const String mixOfficeFormType = 'OFFICE';
-  static const String roughOfficeFormType = '';
+  static const String roughOfficeFormType = 'OFFICE';
 
   Future<InvoiceSummaryResponse> _fetchModuleOfficeList({
     required String endpoint,
@@ -788,10 +803,13 @@ ScrollController cOntroller = ScrollController();
     }
 
     if (raw is Map<String, dynamic>) {
-      return InvoiceSummaryResponse.fromJson(raw);
+      return InvoiceSummaryResponse.fromJson(raw, totalAmtOnly: true);
     }
     if (raw is Map) {
-      return InvoiceSummaryResponse.fromJson(Map<String, dynamic>.from(raw));
+      return InvoiceSummaryResponse.fromJson(
+        Map<String, dynamic>.from(raw),
+        totalAmtOnly: true,
+      );
     }
 
     return const InvoiceSummaryResponse(

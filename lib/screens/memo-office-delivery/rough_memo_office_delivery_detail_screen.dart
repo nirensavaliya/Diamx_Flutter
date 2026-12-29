@@ -9,6 +9,7 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_toast.dart';
 import '../../widgets/app_loader.dart';
+import '../../widgets/delivery_list_mail_action.dart';
 import '../../widgets/delivery_module_print.dart';
 import '../../widgets/mix_rough_delivery_detail_card.dart';
 
@@ -118,6 +119,15 @@ class _RoughMemoOfficeDeliveryDetailScreenState
     return MixRoughDeliveryHeaderData.fromRoughMemoItems(_items);
   }
 
+  DeliveryDetailInfo? get _delivery {
+    const type = DeliveryPrintProvider.roughMemoIssueType;
+    if (widget.memo != null) {
+      return DeliveryDetailInfo.fromMemo(widget.memo!, transactionType: type);
+    }
+    if (_items.isEmpty) return null;
+    return DeliveryDetailInfo.fromRoughMemo(_items.first, transactionType: type);
+  }
+
   @override
   Widget build(BuildContext context) {
     final header = _header;
@@ -187,7 +197,11 @@ class _RoughMemoOfficeDeliveryDetailScreenState
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                 children: [
-                  if (header != null) MixRoughDeliveryHeaderCard(data: header),
+                  if (header != null)
+                    MixRoughDeliveryHeaderCard(
+                      data: header,
+                      delivery: _delivery,
+                    ),
                   if (header != null) const SizedBox(height: 16),
                   if (_items.isEmpty)
                     Padding(

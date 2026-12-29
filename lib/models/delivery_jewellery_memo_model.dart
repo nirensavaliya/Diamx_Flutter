@@ -11,6 +11,10 @@ double _firstAmount(List<dynamic> values) {
   return 0;
 }
 
+// Uses [other] only when [key] is not in the response at all.
+double _keyOr(Map<String, dynamic> j, String key, String other) =>
+    _d(j.containsKey(key) ? j[key] : j[other]);
+
 class JewelleryMemoItem {
   final int memoId;
   final int memoDetailId;
@@ -61,6 +65,10 @@ class JewelleryMemoItem {
   final double extraMetalAmtValue;
   final double labourCost;
   final double costRate;
+  final double detailMetalWeight;
+  final double detailStoneWeight;
+  final double detailGrossWeight;
+  final double displayAmt;
 
   const JewelleryMemoItem({
     required this.memoId,
@@ -112,6 +120,10 @@ class JewelleryMemoItem {
     this.extraMetalAmtValue = 0,
     required this.labourCost,
     required this.costRate,
+    this.detailMetalWeight = 0,
+    this.detailStoneWeight = 0,
+    this.detailGrossWeight = 0,
+    this.displayAmt = 0,
   });
 
   factory JewelleryMemoItem.fromJson(Map<String, dynamic> j) {
@@ -141,7 +153,7 @@ class JewelleryMemoItem {
       totalStoneWeight: _d(j['Total_Stone_Weight']),
       originalAmt: _d(j['Original_Amt']),
       memoAmt: _d(j['Memo_Amt']),
-      totalAmt: _firstAmount([j['Total_Amt'], j['TotalAmt']]),
+      totalAmt: _d(j['Total_Amt']),
       netAmt: _d(j['Net_Amt']),
       price: _d(j['Price']),
       finalAmt: _d(j['Final_Amt']),
@@ -154,15 +166,9 @@ class JewelleryMemoItem {
       imageUrl: _s(j['Img_Video_1']),
       jewellerySize: _s(j['Jewellery_Size']),
       diamondLab: _s(j['Diamond_Lab']),
-      diamondShape: _s(j['Diamond_Shape']).isNotEmpty
-          ? _s(j['Diamond_Shape'])
-          : _s(j['Shape']),
-      diamondColor: _s(j['Diamond_Color']).isNotEmpty
-          ? _s(j['Diamond_Color'])
-          : _s(j['Color']),
-      diamondClarity: _s(j['Diamond_Clarity']).isNotEmpty
-          ? _s(j['Diamond_Clarity'])
-          : _s(j['Clarity']),
+      diamondShape: _s(j['Diamond_Shape']),
+      diamondColor: _s(j['Diamond_Color']),
+      diamondClarity: _s(j['Diamond_Clarity']),
       diamondType: _s(j['Diamond_Type']),
       growthType: _s(j['GrowthType']).isNotEmpty
           ? _s(j['GrowthType'])
@@ -177,19 +183,13 @@ class JewelleryMemoItem {
       extraMetalAmtValue: _firstAmount([j['ExtraMetalAmt'], j['Extra_Metal_Amt']]),
       labourCost: _d(j['Labour_Cost']),
       costRate: _d(j['Cost_Rate']),
+      detailMetalWeight: _keyOr(j, 'Metal_Weight', 'Total_Metal_Weight'),
+      detailStoneWeight: _keyOr(j, 'Stone_Weight', 'Total_Stone_Weight'),
+      detailGrossWeight:
+          _keyOr(j, 'Total_Metal_Weight', 'Total_Metal_Gross_Weight'),
+      displayAmt: _keyOr(j, 'Total_Amt', 'Final_Amt'),
     );
   }
 
   bool get isPending => status.toUpperCase().contains('PENDING');
-
-  double get displayAmt =>
-      _firstAmount([netAmt, finalAmt, totalAmt, memoAmt, originalAmt]);
-
-  double get displayMetalWeight =>
-      totalMetalWeight > 0 ? totalMetalWeight : metalWeight;
-
-  double get displayStoneWeight =>
-      totalStoneWeight > 0 ? totalStoneWeight : stoneWeight;
-
-  double get displayWeight => weight > 0 ? weight : metalWeight;
 }

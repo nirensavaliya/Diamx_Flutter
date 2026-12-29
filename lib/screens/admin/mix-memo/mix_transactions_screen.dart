@@ -364,12 +364,12 @@ class _MixTransactionsScreenState extends State<MixTransactionsScreen> {
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(Icons.diamond_outlined,
-                  color: AppColors.primaryLight, size: 30),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(Icons.diamond_outlined,
+            //       color: AppColors.primaryLight, size: 30),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,29 +419,37 @@ class _MixTransactionsScreenState extends State<MixTransactionsScreen> {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${memo.memoDate} • ${memo.totalStone} Stones • '
-                        '${memo.totalCarat.toStringAsFixed(2)} ct • '
-                        '\$${memo.pricePerCts.toStringAsFixed(2)}/ct',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${memo.memoDate} • ${memo.totalStone} Stones • '
+                          '${memo.totalCarat.toStringAsFixed(2)} ct • '
+                          '\$${memo.pricePerCts.toStringAsFixed(2)}/ct',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              '\$${memo.netAmt.toStringAsFixed(2)}',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                color: _textPrimary,
-                fontSize: 11,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                '\$${memo.netAmt.toStringAsFixed(2)}',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  color: _textPrimary,
+                  fontSize: 11,
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -526,12 +534,12 @@ class _MixTransactionsScreenState extends State<MixTransactionsScreen> {
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 42,
-              child: Icon(Icons.shopping_cart_rounded,
-                  color: AppColors.primary, size: 28),
-            ),
-            const SizedBox(width: 10),
+            // SizedBox(
+            //   width: 42,
+            //   child: Icon(Icons.shopping_cart_rounded,
+            //       color: AppColors.primary, size: 28),
+            // ),
+            // const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,16 +589,20 @@ class _MixTransactionsScreenState extends State<MixTransactionsScreen> {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${sale.saleInvoiceDate} • ${sale.totalPcs} Pcs • '
-                        '${sale.totalCts.toStringAsFixed(2)} ct • '
-                        '\$${sale.pricePerCts.toStringAsFixed(2)}/ct',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratRegular,
-                      color: _textSecondary,
-                      fontSize: 9,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${sale.saleInvoiceDate} • ${sale.totalPcs} Pcs • '
+                          '${sale.totalCts.toStringAsFixed(2)} ct • '
+                          '\$${sale.pricePerCts.toStringAsFixed(2)}/ct',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: FontFamily.montserratRegular,
+                        color: _textSecondary,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ],
@@ -600,13 +612,17 @@ class _MixTransactionsScreenState extends State<MixTransactionsScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  '\$${sale.netAmt.toStringAsFixed(2)}',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: FontFamily.montserratBold,
-                    color: _textPrimary,
-                    fontSize: 11,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '\$${sale.netAmt.toStringAsFixed(2)}',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratBold,
+                      color: _textPrimary,
+                      fontSize: 11,
+                    ),
                   ),
                 ),
                 // if (sale.outstandingAmount > 0) ...[

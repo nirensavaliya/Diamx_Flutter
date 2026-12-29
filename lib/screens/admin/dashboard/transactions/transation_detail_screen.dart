@@ -690,13 +690,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                fontFamily: FontFamily.montserratBold,
-                fontSize: highlight ? 16 : 12,
-                color: highlight ? _color : AppColors.textPrimary,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontFamily: FontFamily.montserratBold,
+                  fontSize: highlight ? 16 : 12,
+                  color: highlight ? _color : AppColors.textPrimary,
+                ),
               ),
             ),
           ),

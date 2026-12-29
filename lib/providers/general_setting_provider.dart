@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,7 +9,8 @@ import '../services/api_service.dart';
 import '../services/client_code_storage.dart';
 import '../services/get_stroage_data.dart';
 
-class GeneralSettingProvider extends ChangeNotifier {
+class GeneralSettingProvider extends ChangeNotifier
+    with WidgetsBindingObserver {
   GeneralSettingProvider({
     this.clientCodeStorage = const ClientCodeStorage(),
     ApiService? apiService,
@@ -17,8 +19,11 @@ class GeneralSettingProvider extends ChangeNotifier {
     _restoreFromStorage();
     if (bootstrap) {
       load();
+      _startAutoRefresh();
     }
   }
+
+  static const Duration _autoRefreshInterval = Duration(seconds: 30);
 
   final ClientCodeStorage clientCodeStorage;
   final ApiService apiService;
@@ -26,23 +31,52 @@ class GeneralSettingProvider extends ChangeNotifier {
   bool _isDiamxAppMailSend = false;
   bool _isLoading = false;
   bool _hasLoadedFromApi = false;
+  Timer? _autoRefreshTimer;
+  bool _observingLifecycle = false;
 
   bool get isDiamxAppMailSend => _isDiamxAppMailSend;
   bool get isLoading => _isLoading;
   bool get hasLoadedFromApi => _hasLoadedFromApi;
 
-  Future<void> load() async {
+  void _startAutoRefresh() {
+    WidgetsBinding.instance.addObserver(this);
+    _observingLifecycle = true;
+    _autoRefreshTimer = Timer.periodic(
+      _autoRefreshInterval,
+      (_) => load(silent: true),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      load(silent: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    if (_observingLifecycle) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+    super.dispose();
+  }
+
+  /// [silent] skips loading-state notifications and only notifies listeners
+  /// when the mail flag actually changes.
+  Future<void> load({bool silent = false}) async {
     if (_isLoading) return;
 
     _isLoading = true;
-    notifyListeners();
+    if (!silent) notifyListeners();
 
     try {
       final loginUser = _readSavedLoginUser();
       final productId = await clientCodeStorage.getClientCode();
       if (loginUser == null || productId == null || productId.isEmpty) {
         _isLoading = false;
-        notifyListeners();
+        if (!silent) notifyListeners();
         return;
       }
 
@@ -57,7 +91,7 @@ class GeneralSettingProvider extends ChangeNotifier {
       final map = _asMap(response.data);
       if (map == null) {
         _isLoading = false;
-        notifyListeners();
+        if (!silent) notifyListeners();
         return;
       }
 
@@ -66,19 +100,20 @@ class GeneralSettingProvider extends ChangeNotifier {
       final flag = _findMailSendFlag(map);
       if (!isSuccess || flag == null) {
         _isLoading = false;
-        notifyListeners();
+        if (!silent) notifyListeners();
         return;
       }
 
+      final changed = _isDiamxAppMailSend != flag;
       _isDiamxAppMailSend = flag;
       _hasLoadedFromApi = true;
       await GetStorageData.saveBool(GetStorageData.diamxAppMailSend, flag);
       _isLoading = false;
-      notifyListeners();
+      if (!silent || changed) notifyListeners();
     } catch (error) {
       debugPrint('get-general-setting ERROR: $error');
       _isLoading = false;
-      notifyListeners();
+      if (!silent) notifyListeners();
     }
   }
 

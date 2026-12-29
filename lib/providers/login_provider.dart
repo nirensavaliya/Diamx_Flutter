@@ -230,6 +230,11 @@ class LoginProvider extends ChangeNotifier {
       }
 
       await _saveLoginSession(response.result!);
+      // Needed to call the login API again when the user changes branch.
+      await GetStorageData.saveString(
+        GetStorageData.loginPassword,
+        passwordController.text,
+      );
       final departments = response.result!.departmentList;
       debugPrint('Login DepartmentList count=${departments.length}');
       for (final department in departments) {

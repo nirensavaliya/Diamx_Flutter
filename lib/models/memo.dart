@@ -184,7 +184,11 @@ class MemoIssueSummaryResponse {
   bool get hasError => error.trim().isNotEmpty;
   bool get isMemoListSuccess => isSuccess && !hasError;
 
-  factory MemoIssueSummaryResponse.fromJson(Map<String, dynamic> json) {
+  factory MemoIssueSummaryResponse.fromJson(
+    Map<String, dynamic> json, {
+    bool preferTotalStone = false,
+    bool totalAmtOnly = false,
+  }) {
     final resultRows = _extractResultRows(json['Result']);
 
     var totalPcs = 0.0;
@@ -238,7 +242,15 @@ class MemoIssueSummaryResponse {
       }
     } else {
       // Type 1 — memo summary rows
-      rows = resultRows.map(Memo.fromApiJson).toList();
+      rows = resultRows
+          .map(
+            (row) => Memo.fromApiJson(
+              row,
+              preferTotalStone: preferTotalStone,
+              totalAmtOnly: totalAmtOnly,
+            ),
+          )
+          .toList();
       if (totalPcs == 0 && rows.isNotEmpty) {
         for (final memo in rows) {
           totalPcs += memo.totalPcs > 0 ? memo.totalPcs : memo.pendingStone;
@@ -312,6 +324,8 @@ class Memo {
     this.receivePartyName = '',
     this.receivePartyMobileNo = '',
     this.totalMetalWeight = 0,
+    this.totalStoneWeight = 0,
+    this.totalQty = 0,
   });
 
   final String id;
@@ -353,6 +367,8 @@ class Memo {
   final String receivePartyName;
   final String receivePartyMobileNo;
   final double totalMetalWeight;
+  final double totalStoneWeight;
+  final double totalQty;
 
   String get statusLabel {
     if (memoStatusRaw.trim().isNotEmpty) {
@@ -406,10 +422,16 @@ class Memo {
       receivePartyName: receivePartyName,
       receivePartyMobileNo: receivePartyMobileNo,
       totalMetalWeight: totalMetalWeight,
+      totalStoneWeight: totalStoneWeight,
+      totalQty: totalQty,
     );
   }
 
-  factory Memo.fromApiJson(Map<String, dynamic> json) {
+  factory Memo.fromApiJson(
+    Map<String, dynamic> json, {
+    bool preferTotalStone = false,
+    bool totalAmtOnly = false,
+  }) {
     final memoNo = json['Memo_No']?.toString() ?? '';
     final partyName = _firstNonEmpty([
       json['Party_Name'],
@@ -432,6 +454,7 @@ class Memo {
     final totalMetalWeight = _firstDouble([
       json['Total_Metal_Weight'],
     ]);
+    final totalStoneWeight = _asDouble(json['Total_Stone_Weight']);
     final deliverBy = _firstNonEmpty([
       json['Deliver_By'],
       json['DeliverBy'],
@@ -473,7 +496,10 @@ class Memo {
       json['Pending_Cts'],
       json['PendingCts'],
     ]);
-    final totalPcs = _firstDouble([
+    final totalStone = _asDouble(json['Total_Stone']);
+    final totalPcs = preferTotalStone && totalStone != 0
+        ? totalStone
+        : _firstDouble([
       json['Total_Pcs'],
       json['Total_Qty'],
       json['PendingJewellery'],
@@ -494,26 +520,33 @@ class Memo {
       json['Pending_Cts'],
       json['PendingCts'],
     ]);
-    final pendingAmount = _firstDouble([
-      json['PendingAmount'],
-      json['Pending_Amount'],
-      json['Pending_Amt'],
-    ]);
-    final totalAmt = _firstDouble([
-      json['Total_Amt'],
-      json['Gross_Amt'],
-      json['Net_Amt'],
-      json['PendingAmount'],
-      json['Pending_Amount'],
-      json['Pending_Amt'],
-    ]);
-    final netAmt = _firstDouble([
-      json['Net_Amt'],
-      json['Total_Amt'],
-      json['PendingAmount'],
-      json['Pending_Amount'],
-      json['Pending_Amt'],
-    ]);
+    final totalAmtValue = _asDouble(json['Total_Amt']);
+    final pendingAmount = totalAmtOnly
+        ? totalAmtValue
+        : _firstDouble([
+            json['PendingAmount'],
+            json['Pending_Amount'],
+            json['Pending_Amt'],
+          ]);
+    final totalAmt = totalAmtOnly
+        ? totalAmtValue
+        : _firstDouble([
+            json['Total_Amt'],
+            json['Gross_Amt'],
+            json['Net_Amt'],
+            json['PendingAmount'],
+            json['Pending_Amount'],
+            json['Pending_Amt'],
+          ]);
+    final netAmt = totalAmtOnly
+        ? totalAmtValue
+        : _firstDouble([
+            json['Net_Amt'],
+            json['Total_Amt'],
+            json['PendingAmount'],
+            json['Pending_Amount'],
+            json['Pending_Amt'],
+          ]);
     final averagePrice = _firstDouble([
       json['Price_Per_Cts'],
       json['PendindRate'],
@@ -587,6 +620,8 @@ class Memo {
         json['ReceivePartyMobileNo'],
       ]),
       totalMetalWeight: totalMetalWeight,
+      totalStoneWeight: totalStoneWeight,
+      totalQty: _asDouble(json['Total_Qty']),
     );
   }
 }
@@ -719,6 +754,7 @@ List<Memo> groupDeliveryStonesIntoMemos(List<Map<String, dynamic>> stoneRows) {
           first['ReceivePartyMobileNo'],
         ]),
         totalMetalWeight: _groupedMetalWeight(stones, first),
+        totalStoneWeight: _asDouble(first['Total_Stone_Weight']),
       ),
     );
   }

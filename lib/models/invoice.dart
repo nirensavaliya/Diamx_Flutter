@@ -164,7 +164,10 @@ class InvoiceSummaryResponse {
   bool get hasError => error.trim().isNotEmpty;
   bool get isInvoiceListSuccess => isSuccess && !hasError;
 
-  factory InvoiceSummaryResponse.fromJson(Map<String, dynamic> json) {
+  factory InvoiceSummaryResponse.fromJson(
+    Map<String, dynamic> json, {
+    bool totalAmtOnly = false,
+  }) {
     final resultRows = _extractResultRows(json['Result']);
 
     var totalPcs = 0.0;
@@ -217,7 +220,9 @@ class InvoiceSummaryResponse {
         }
       }
     } else {
-      rows = resultRows.map(Invoice.fromApiJson).toList();
+      rows = resultRows
+          .map((row) => Invoice.fromApiJson(row, totalAmtOnly: totalAmtOnly))
+          .toList();
       if (totalPcs == 0 && rows.isNotEmpty) {
         for (final invoice in rows) {
           totalPcs += invoice.totalPcs > 0
@@ -291,6 +296,10 @@ class Invoice {
     this.receivePartyName = '',
     this.receivePartyMobileNo = '',
     this.totalMetalWeight = 0,
+    this.totalPrice = 0,
+    this.pricePerCts = 0,
+    this.totalStoneWeight = 0,
+    this.totalQty = 0,
   });
 
   final String id;
@@ -330,6 +339,10 @@ class Invoice {
   final String receivePartyName;
   final String receivePartyMobileNo;
   final double totalMetalWeight;
+  final double totalPrice;
+  final double pricePerCts;
+  final double totalStoneWeight;
+  final double totalQty;
 
   int get diamondCount =>
       itemCount > 0 ? itemCount : (items.isNotEmpty ? items.length : totalPcs.toInt());
@@ -397,10 +410,17 @@ class Invoice {
       receivePartyName: receivePartyName,
       receivePartyMobileNo: receivePartyMobileNo,
       totalMetalWeight: totalMetalWeight,
+      totalPrice: totalPrice,
+      pricePerCts: pricePerCts,
+      totalStoneWeight: totalStoneWeight,
+      totalQty: totalQty,
     );
   }
 
-  factory Invoice.fromApiJson(Map<String, dynamic> json) {
+  factory Invoice.fromApiJson(
+    Map<String, dynamic> json, {
+    bool totalAmtOnly = false,
+  }) {
     final orderNo = _firstNonEmpty([
       json['Sale_Invoice_No'],
       json['Order_No'],
@@ -585,11 +605,17 @@ class Invoice {
       billType: billType,
       orderStatusRaw: statusRaw,
       itemCount: itemCount,
-      listGrandTotal: netAmt != 0 ? netAmt : totalAmt,
+      listGrandTotal: totalAmtOnly
+          ? _asDouble(json['Total_Amt'])
+          : (netAmt != 0 ? netAmt : totalAmt),
       currencyName: json['Currency_Name']?.toString() ?? '',
       totalCarat: totalCarat,
       totalPcs: totalPcs,
       averageRate: averagePrice,
+      totalPrice: _asDouble(json['Total_Price']),
+      pricePerCts: _asDouble(json['Price_Per_Cts']),
+      totalStoneWeight: _asDouble(json['Total_Stone_Weight']),
+      totalQty: _asDouble(json['Total_Qty']),
       entryBy: entryBy,
       deliverBy: deliverBy,
       billingCompanyName: billingCompanyName,
@@ -764,6 +790,7 @@ List<Invoice> groupDeliveryStonesIntoInvoices(
           first['ReceivePartyMobileNo'],
         ]),
         totalMetalWeight: _groupedMetalWeight(stones, first),
+        totalStoneWeight: _asDouble(first['Total_Stone_Weight']),
       ),
     );
   }

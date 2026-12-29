@@ -486,7 +486,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                             return _RoughInvoiceCard(
                               item: item,
                               onTap: () async {
-                                await Navigator.push(
+                                final result = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) =>
@@ -500,7 +500,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                     ),
                                   ),
                                 );
-                                if (!context.mounted) return;
+                                if (!context.mounted || result != true) return;
                                 await context
                                     .read<InvoiceProvider>()
                                     .loadRough(silent: true);
@@ -552,7 +552,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                             return _MixInvoiceCard(
                               item: item,
                               onTap: () async {
-                                await Navigator.push(
+                                final result = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) =>
@@ -565,7 +565,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                     ),
                                   ),
                                 );
-                                if (!context.mounted) return;
+                                if (!context.mounted || result != true) return;
                                 await context
                                     .read<InvoiceProvider>()
                                     .loadMix(silent: true);
@@ -627,7 +627,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                               onDownload: () =>
                                   _downloadDeliveredPdf(invoice),
                               onTap: () async {
-                                await Navigator.push(
+                                final result = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) =>
@@ -641,7 +641,7 @@ class _InvoiceListScreenState extends State<InvoiceListScreen> {
                                     ),
                                   ),
                                 );
-                                if (!context.mounted) return;
+                                if (!context.mounted || result != true) return;
                                 await context
                                     .read<InvoiceProvider>()
                                     .loadJewellery(silent: true);
@@ -765,7 +765,7 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Memo',
+                  label: 'Sales',
                   value: provider.summaryCount.toString(),
                   color: AppColors.accentDark,
                 ),
@@ -773,7 +773,7 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Amt',
+                  label: 'T. Amt',
                   value: _formatNumber(provider.summaryAmt),
                   color: AppColors.success,
                 ),
@@ -811,7 +811,7 @@ class _SummarySection extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryChip(
-                  label: 'Memo',
+                  label: 'Sales',
                   value: provider.summaryCount.toString(),
                   color: AppColors.accentDark,
                 ),
@@ -819,11 +819,18 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total CTC',
-                  value: _formatNumber(provider.summaryCts),
-                  secondaryLabel: 'Total Pcs',
-                  secondaryValue: _formatNumber(provider.summaryPcs),
+                  label: 'T. CTS',
+                  value: provider.summaryCts.toStringAsFixed(3),
                   color: AppColors.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              Expanded(
+                child: _SummaryChip(
+                  label: 'T. Pcs',
+                  value: provider.summaryPcs.toStringAsFixed(0),
+                  color: AppColors.blue,
                 ),
               ),
             ],
@@ -841,12 +848,11 @@ class _SummarySection extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SummaryChip(
-                  label: 'Total Amt',
+                  label: 'T. Amt',
                   value: _formatNumber(provider.summaryAmt),
                   color: AppColors.success,
                 ),
               ),
-
             ],
           ),
         ],
@@ -859,7 +865,7 @@ class _SummarySection extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryChip(
-                label: 'Memo',
+                label: 'Sales',
                 value: provider.summaryCount.toString(),
                 color: AppColors.accentDark,
               ),
@@ -879,7 +885,7 @@ class _SummarySection extends StatelessWidget {
           children: [
             Expanded(
               child: _SummaryChip(
-                label: 'Total Amt',
+                label: 'T. Amt',
                 value: _formatNumber(provider.summaryAmt),
                 color: AppColors.primaryDark,
               ),
@@ -887,7 +893,7 @@ class _SummarySection extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _SummaryChip(
-                label: 'Total CTC',
+                label: 'T. CTC',
                 value: _formatNumber(provider.summaryCts),
                 color: AppColors.accent,
               ),
@@ -936,12 +942,12 @@ class _SummaryChip extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
+              // Container(
+              //   width: 7,
+              //   height: 7,
+              //   decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              // ),
+              // const SizedBox(width: 6),
               Text(
                 value,
                 style: TextStyle(
@@ -959,7 +965,7 @@ class _SummaryChip extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: FontFamily.montserratMedium,
                     color: AppColors.textSecondary,
-                    fontSize: 10,
+                    fontSize: 9,
                   ),
                 ),
               ),
@@ -1031,8 +1037,7 @@ class _InvoiceCard extends StatelessWidget {
     final finalAmt = invoice.listGrandTotal != 0
         ? invoice.listGrandTotal
         : invoice.grandTotal;
-    final showMail = isDelivered &&
-        context.watch<GeneralSettingProvider>().isDiamxAppMailSend;
+    final showMail = isDelivered;
 
     return Material(
       color: AppColors.surface,
@@ -1174,18 +1179,21 @@ class _InvoiceCard extends StatelessWidget {
                 children: [
                   if (isJewellery) ...[
                     Expanded(
-                      child: _InvoiceValue(label: 'Total Pcs', value: pcsValue),
+                      child: _InvoiceValue(
+                        label: 'Total Pcs',
+                        value: invoice.totalQty.toStringAsFixed(0),
+                      ),
                     ),
                     Expanded(
                       child: _InvoiceValue(
-                        label: 'Total Metal Weight',
+                        label: 'T. M. Weight',
                         value: invoice.totalMetalWeight.toStringAsFixed(2),
                       ),
                     ),
                     Expanded(
                       child: _InvoiceValue(
-                        label: 'Total Stone Weight',
-                        value: invoice.totalCarat.toStringAsFixed(3),
+                        label: 'T. S. Weight',
+                        value: invoice.totalStoneWeight.toStringAsFixed(3),
                       ),
                     ),
                     Expanded(
@@ -1256,8 +1264,7 @@ class _InvoiceCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (showMail)
-                ReceivePartyListRow(
+              ReceivePartyListRow(
                   deliveredDate: invoice.deliveredDate,
                   receivePartyName: invoice.receivePartyName,
                   receivePartyMobileNo: invoice.receivePartyMobileNo,
@@ -1716,6 +1723,16 @@ class _MixInvoiceCard extends StatelessWidget {
                               ),
                             ),
                           ),
+                          const SizedBox(width: 4),
+                          DeliveryDetailActions(
+                            info: DeliveryDetailInfo.fromMixInvoice(
+                              item,
+                              transactionType: deliveryEmailTransactionType(
+                                moduleId: AppPermissions.moduleMix,
+                                isMemo: false,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -1734,18 +1751,14 @@ class _MixInvoiceCard extends StatelessWidget {
                           ),
                           Expanded(
                             child: _InvoiceValue(
-                              label: 'T. CTC',
+                              label: 'T. CTS',
                               value: item.cts.toStringAsFixed(3),
                             ),
                           ),
                           Expanded(
                             child: _InvoiceValue(
                               label: 'Price/CTC',
-                              value: _formatNumber(
-                                item.pricePerCts != 0
-                                    ? item.pricePerCts
-                                    : item.displayRate,
-                              ),
+                              value: _formatNumber(item.pricePerCts),
                             ),
                           ),
                           Expanded(
@@ -1769,6 +1782,11 @@ class _MixInvoiceCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      ReceivePartyListRow(
+                        deliveredDate: item.deliveredDate,
+                        receivePartyName: item.receivePartyName,
+                        receivePartyMobileNo: item.receivePartyMobileNo,
                       ),
                     ],
                   ),
@@ -1933,6 +1951,16 @@ class _RoughInvoiceCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          const SizedBox(width: 4),
+                          DeliveryDetailActions(
+                            info: DeliveryDetailInfo.fromRoughInvoice(
+                              item,
+                              transactionType: deliveryEmailTransactionType(
+                                moduleId: AppPermissions.moduleRough,
+                                isMemo: false,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -1951,7 +1979,7 @@ class _RoughInvoiceCard extends StatelessWidget {
                           ),
                           Expanded(
                             child: _InvoiceValue(
-                              label: 'T. CTC',
+                              label: 'T. CTS',
                               value: item.cts.toStringAsFixed(3),
                             ),
                           ),
@@ -1959,9 +1987,7 @@ class _RoughInvoiceCard extends StatelessWidget {
                             child: _InvoiceValue(
                               label: 'Price/CTC',
                               value: _formatNumber(
-                                item.pricePerCts != 0
-                                    ? item.pricePerCts
-                                    : item.displayRate,
+                                item.pricePerCts ,
                               ),
                             ),
                           ),
@@ -1969,7 +1995,7 @@ class _RoughInvoiceCard extends StatelessWidget {
                             child: _InvoiceValue(
                               label: 'T. Amt',
                               value:
-                                  '\$${item.displayAmt.toStringAsFixed(2)}',
+                                  '\$${item.totalPrice.toStringAsFixed(2)}',
                               highlight: true,
                             ),
                           ),
@@ -1987,6 +2013,11 @@ class _RoughInvoiceCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      ReceivePartyListRow(
+                        deliveredDate: item.deliveredDate,
+                        receivePartyName: item.receivePartyName,
+                        receivePartyMobileNo: item.receivePartyMobileNo,
                       ),
                     ],
                   ),

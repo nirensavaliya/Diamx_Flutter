@@ -29,6 +29,10 @@ class MixInvoiceDeliveryItem {
   final String shade;
   final String diamondType;
   final String growthType;
+  final String deliveredStatus;
+  final String deliveredDate;
+  final String receivePartyName;
+  final String receivePartyMobileNo;
   final String category;
   final String billType;
   final String currencyName;
@@ -38,6 +42,8 @@ class MixInvoiceDeliveryItem {
   final String billingAddress;
   final String shippingCompanyName;
   final String shippingAddress;
+  final double detailPcs;
+  final double detailCts;
 
   const MixInvoiceDeliveryItem({
     required this.mixSalesId,
@@ -65,6 +71,10 @@ class MixInvoiceDeliveryItem {
     required this.shade,
     this.diamondType = '',
     this.growthType = '',
+    this.deliveredStatus = '',
+    this.deliveredDate = '',
+    this.receivePartyName = '',
+    this.receivePartyMobileNo = '',
     this.category = '',
     required this.billType,
     required this.currencyName,
@@ -74,11 +84,20 @@ class MixInvoiceDeliveryItem {
     required this.billingAddress,
     required this.shippingCompanyName,
     required this.shippingAddress,
+    this.detailPcs = 0,
+    this.detailCts = 0,
   });
 
   factory MixInvoiceDeliveryItem.fromJson(Map<String, dynamic> j) {
-    final finalAmt = _d(j['Final_Amt']);
     final pendingAmt = _d(j['Pending_Amount']);
+    var deliveredStatus = _s(j['Delivered_Status']).isNotEmpty
+        ? _s(j['Delivered_Status'])
+        : _s(j['DeliveredStatus']);
+    if (deliveredStatus.isEmpty && j.containsKey('Is_Delivered')) {
+      final raw = _s(j['Is_Delivered']).toLowerCase();
+      deliveredStatus =
+          (raw == 'true' || raw == '1') ? 'DELIVERED' : 'PENDING';
+    }
     return MixInvoiceDeliveryItem(
       mixSalesId: _i(j['Mix_Sales_ID']),
       mixSalesDetailId: _i(j['Mix_Sales_Detail_ID']),
@@ -88,15 +107,15 @@ class MixInvoiceDeliveryItem {
       partyName: _s(j['Party_Name']),
       packetName: _s(j['Packet_Name']),
       itemDescription: _s(j['Item_Description']),
-      pcs: _d(j['Pcs']),
-      cts: _d(j['Cts']),
+      pcs: _d(j['Total_Pcs']),
+      cts: _d(j['Total_Cts']),
       pendingPcs: _d(j['Pending_Pcs']),
       pendingCts: _d(j['Pending_Cts']),
       pricePerCts: _d(j['Price_Per_Cts']),
       totalAmount: _d(j['Total_Amount']),
       pendingAmount: pendingAmt,
       pendingPricePerCts: _d(j['Pending_Price_Per_Cts']),
-      finalAmt: finalAmt != 0 ? finalAmt : pendingAmt,
+      finalAmt: _d(j['Total_Amt']),
       entryBy: _s(j['Entry_By']),
       shape: _s(j['Shape']),
       size: _s(j['Size']),
@@ -109,6 +128,12 @@ class MixInvoiceDeliveryItem {
       growthType: _s(j['Growth_Type']).isNotEmpty
           ? _s(j['Growth_Type'])
           : _s(j['GrowthType']),
+      deliveredStatus: deliveredStatus,
+      deliveredDate: _s(j['Delivered_Date']).isNotEmpty
+          ? _s(j['Delivered_Date'])
+          : _s(j['Receive_Date']),
+      receivePartyName: _s(j['Receive_Party_Name']),
+      receivePartyMobileNo: _s(j['Receive_Party_MobileNo']),
       category: _s(j['Category_Name']).isNotEmpty
           ? _s(j['Category_Name'])
           : _s(j['Category']),
@@ -120,13 +145,23 @@ class MixInvoiceDeliveryItem {
       billingAddress: _s(j['BillingAddress']),
       shippingCompanyName: _s(j['ShippingCompanyName']),
       shippingAddress: _s(j['ShippingAddress']),
+      detailPcs: _d(j['Pcs']),
+      detailCts: _d(j['Cts']),
     );
   }
 
   double get displayRate =>
       pendingPricePerCts != 0 ? pendingPricePerCts : pricePerCts;
 
-  bool get isPending => pendingPcs > 0 || pendingCts > 0;
+  bool get isPending {
+    final raw = deliveredStatus.trim().toUpperCase();
+    if (raw.isNotEmpty) return !raw.contains('DELIVERED');
+    return pendingPcs > 0 || pendingCts > 0;
+  }
 
-  String get status => isPending ? 'PENDING' : 'DELIVERED';
+  String get status {
+    final raw = deliveredStatus.trim().toUpperCase();
+    if (raw.isNotEmpty) return raw;
+    return isPending ? 'PENDING' : 'DELIVERED';
+  }
 }
