@@ -25,6 +25,35 @@ class FormCodes {
   static const String roughMemoOfficeDelivery = 'RoughMemoOfficeDelivery';
   static const String roughSaleDelivery = 'RoughSaleDelivery';
   static const String roughSaleOfficeDelivery = 'RoughSaleOfficeDelivery';
+
+  // Memo / sale return forms
+  static const String memoReturnDelivery = 'MemoReturnDelivery';
+  static const String memoReturnOfficeDelivery = 'MemoReturnOfficeDelivery';
+  static const String saleReturnDelivery = 'SaleReturnDelivery';
+  static const String saleReturnOfficeDelivery = 'SaleReturnOfficeDelivery';
+
+  static const String jewelleryMemoReturnDelivery =
+      'JewelleryMemoReturnDelivery';
+  static const String jewelleryMemoReturnOfficeDelivery =
+      'JewelleryMemoReturnOfficeDelivery';
+  static const String jewellerySaleReturnDelivery =
+      'JewellerySaleReturnDelivery';
+  static const String jewellerySaleReturnOfficeDelivery =
+      'JewellerySaleReturnOfficeDelivery';
+
+  static const String mixMemoReturnDelivery = 'MixMemoReturnDelivery';
+  static const String mixMemoReturnOfficeDelivery =
+      'MixMemoReturnOfficeDelivery';
+  static const String mixSaleReturnDelivery = 'MixSaleReturnDelivery';
+  static const String mixSaleReturnOfficeDelivery =
+      'MixSaleReturnOfficeDelivery';
+
+  static const String roughMemoReturnDelivery = 'RoughMemoReturnDelivery';
+  static const String roughMemoReturnOfficeDelivery =
+      'RoughMemoReturnOfficeDelivery';
+  static const String roughSaleReturnDelivery = 'RoughSaleReturnDelivery';
+  static const String roughSaleReturnOfficeDelivery =
+      'RoughSaleReturnOfficeDelivery';
 }
 
 class FormPermissionListResponse {

@@ -685,7 +685,6 @@ class StockProvider extends ChangeNotifier {
   }
 
   void saveFilters() {
-    // TODO: Persist (SharedPreferences / API) if the filter must survive app restart.
     savedFilters = {
       'search': searchCtrl.text,
       'shapes': {...selectedShapes},

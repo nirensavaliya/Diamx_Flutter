@@ -163,9 +163,16 @@ class DeliveryDetailInfo {
       billingAddress: item.billingAddress,
       shippingCompanyName: item.shippingCompanyName,
       shippingAddress: item.shippingAddress,
+      deliverBy: item.deliverBy,
+      deliverAssignBy: item.deliverAssignBy,
       deliveredDate: item.deliveredDate,
       receivePartyName: item.receivePartyName,
       receivePartyMobileNo: item.receivePartyMobileNo,
+      cityName: item.cityName,
+      stateName: item.stateName,
+      mailTelephoneNo: item.mailTelephoneNo,
+      shipTelephoneNo: item.shipTelephoneNo,
+      deliverDate: item.deliverDate
     );
   }
 
@@ -205,6 +212,8 @@ class DeliveryDetailInfo {
       transactionId: item.roughSalesId,
       transactionType: transactionType,
       isDelivered: item.deliveredStatus.toUpperCase().contains('DELIVERED'),
+      billingCompanyName: item.billingCompanyName,
+      billingName: item.billingName,
       billingAddress: item.billingAddress,
       shippingAddress: item.shippingAddress,
       cityName: item.cityName,
@@ -215,6 +224,9 @@ class DeliveryDetailInfo {
       deliveredDate: item.deliveredDate,
       receivePartyName: item.receivePartyName,
       receivePartyMobileNo: item.receivePartyMobileNo,
+      mailTelephoneNo: item.mailTelephoneNo,
+      shippingCompanyName: item.shippingCompanyName,
+      shipTelephoneNo: item.receivePartyMobileNo
     );
   }
 }
@@ -338,17 +350,23 @@ class ReceivePartyListRow extends StatelessWidget {
     required this.deliveredDate,
     required this.receivePartyName,
     required this.receivePartyMobileNo,
+    this.receiveDate = '',
   });
 
   final String deliveredDate;
   final String receivePartyName;
   final String receivePartyMobileNo;
+  final String receiveDate;
 
   static const Color _textColor = Color(0xFFBC8427);
 
   @override
   Widget build(BuildContext context) {
-    final date = deliveredDate.trim();
+    final receive = receiveDate.trim();
+    var date = deliveredDate.trim();
+    if (receive.isNotEmpty) {
+      date = receive;
+    }
     final name = receivePartyName.trim();
     final mobile = receivePartyMobileNo.trim();
     if (date.isEmpty && name.isEmpty && mobile.isEmpty) {

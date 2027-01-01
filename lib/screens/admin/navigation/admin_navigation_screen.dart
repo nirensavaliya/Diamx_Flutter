@@ -23,8 +23,15 @@ import '../../../utills/global.dart';
 import '../dashboard/custom_app_drawer.dart';
 import '../dashboard/dashboard_screen.dart';
 
+enum AdminNavDestination { dashboard, transactions, stock }
+
 class AdminNavigationScreen extends StatefulWidget {
-  const AdminNavigationScreen({super.key});
+  const AdminNavigationScreen({
+    super.key,
+    this.initialDestination = AdminNavDestination.dashboard,
+  });
+
+  final AdminNavDestination initialDestination;
 
   @override
   State<AdminNavigationScreen> createState() =>
@@ -59,6 +66,18 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
     _reportsScreen = ReportsScreen(
       onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
     );
+
+    if (widget.initialDestination != AdminNavDestination.dashboard) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final provider = context.read<AdminNavigationProvider>();
+        if (widget.initialDestination == AdminNavDestination.transactions) {
+          provider.goToTransactions();
+        } else if (widget.initialDestination == AdminNavDestination.stock) {
+          provider.goToStock();
+        }
+      });
+    }
   }
 
   List<Widget> get _screens => [
@@ -175,6 +194,26 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
                 return;
               }
 
+              if (index == 9) {
+                Navigator.pushNamed(context, AppRoutes.memoReturn);
+                return;
+              }
+
+              if (index == 10) {
+                Navigator.pushNamed(context, AppRoutes.saleReturn);
+                return;
+              }
+
+              if (index == 11) {
+                Navigator.pushNamed(context, AppRoutes.memoReturnOffice);
+                return;
+              }
+
+              if (index == 12) {
+                Navigator.pushNamed(context, AppRoutes.saleReturnOffice);
+                return;
+              }
+
               if (index == 4) {
                 Navigator.push(
                   context,
@@ -211,6 +250,7 @@ class _AdminNavigationScreenState extends State<AdminNavigationScreen> {
                 );
                 return;
               }
+
             },
           ),
 

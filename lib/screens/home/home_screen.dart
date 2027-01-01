@@ -12,36 +12,44 @@ import '../../services/get_stroage_data.dart';
 import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_images.dart';
-import '../../utills/global.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onMenuTap, this.onProfileTap});
+
+  final VoidCallback? onMenuTap;
+  final VoidCallback? onProfileTap;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => MemoProvider(),
-      child: const _HomeContent(),
+      child: _HomeContent(
+        onMenuTap: onMenuTap,
+        onProfileTap: onProfileTap,
+      ),
     );
   }
 }
 
 class _HomeContent extends StatelessWidget {
-  const _HomeContent();
+  const _HomeContent({this.onMenuTap, this.onProfileTap});
+
+  final VoidCallback? onMenuTap;
+  final VoidCallback? onProfileTap;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const _HomeAppBar(),
+        _HomeAppBar(onMenuTap: onMenuTap, onProfileTap: onProfileTap),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 112),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _WelcomeBanner(),
-                const SizedBox(height: 26),
+                // const _WelcomeBanner(),
+                // const SizedBox(height: 26),
                 const _SectionTitle(
                   title: 'Quick Access',
                   subtitle: 'Everything you need in one place',
@@ -105,6 +113,46 @@ class _QuickAccessCards extends StatelessWidget {
                 AppRoutes.invoiceOfficeDelivery,
               ),
             ),
+          if (permissions.canAccessMemoReturnScreen)
+            _FeatureCard(
+              title: 'Memo Return Delivery',
+              description: 'Review and complete memo returns',
+              icon: Icons.assignment_return_outlined,
+              color: AppColors.primary,
+              onTap: () =>
+                  Navigator.pushNamed(context, AppRoutes.memoReturn),
+            ),
+          if (permissions.canAccessSaleReturnScreen)
+            _FeatureCard(
+              title: 'Invoice Return Delivery',
+              description: 'Review and complete sale returns',
+              icon: Icons.keyboard_return_rounded,
+              color: AppColors.accentDark,
+              onTap: () =>
+                  Navigator.pushNamed(context, AppRoutes.saleReturn),
+            ),
+          if (permissions.canAccessMemoReturnOfficeScreen)
+            _FeatureCard(
+              title: 'Memo Office Return Delivery',
+              description: 'Handle office memo returns',
+              icon: Icons.settings_backup_restore_rounded,
+              color: AppColors.primaryLight,
+              onTap: () => Navigator.pushNamed(
+                context,
+                AppRoutes.memoReturnOffice,
+              ),
+            ),
+          if (permissions.canAccessSaleReturnOfficeScreen)
+            _FeatureCard(
+              title: 'Invoice Office Return Delivery',
+              description: 'Handle office invoice returns',
+              icon: Icons.restore_page_outlined,
+              color: AppColors.accent,
+              onTap: () => Navigator.pushNamed(
+                context,
+                AppRoutes.saleReturnOffice,
+              ),
+            ),
         ];
 
         if (cards.isEmpty) {
@@ -119,7 +167,7 @@ class _QuickAccessCards extends StatelessWidget {
               ),
             ),
             child: Text(
-              'No delivery modules are available for your account.',
+              'No delivery or return modules are available for your account.',
               style: TextStyle(
                 fontFamily: FontFamily.montserratRegular,
                 color: AppColors.textSecondary,
@@ -150,7 +198,10 @@ class _QuickAccessCards extends StatelessWidget {
 }
 
 class _HomeAppBar extends StatelessWidget {
-  const _HomeAppBar();
+  const _HomeAppBar({this.onMenuTap, this.onProfileTap});
+
+  final VoidCallback? onMenuTap;
+  final VoidCallback? onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -177,26 +228,12 @@ class _HomeAppBar extends StatelessWidget {
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              padding: const EdgeInsets.fromLTRB(12, 14, 16, 18),
               child: Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.white.withValues(alpha: 0.14),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(9),
-                      child: Image.asset(
-                        AppImages.imgDiamond,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+                  IconButton(
+                    onPressed: onMenuTap,
+                    icon: const Icon(Icons.menu_rounded, color: AppColors.white),
                   ),
                   const SizedBox(width: 13),
                   Expanded(
@@ -204,24 +241,20 @@ class _HomeAppBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Good afternoon',
+                          'Delivery Dashboard',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontFamily: FontFamily.montserratRegular,
-                            color: AppColors.white.withValues(alpha: 0.9),
-                            fontSize: 11,
+                            fontFamily: FontFamily.montserratBold,
+                            color: AppColors.white,
+                            fontSize: 19,
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Image.asset(
-                          AppImages.appLogoTwo,
-                          height: 30,
-                          fit: BoxFit.contain,
                         ),
                       ],
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => showLogoutDialog(context),
+                    onTap: onProfileTap,
                     child: Container(
                       width: 42,
                       height: 42,
@@ -233,7 +266,7 @@ class _HomeAppBar extends StatelessWidget {
                         ),
                       ),
                       child: const Icon(
-                        Icons.logout,
+                        Icons.person,
                         color: AppColors.white,
                         size: 20,
                       ),
@@ -501,7 +534,7 @@ class _FeatureCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Container(
-          height: 170,
+          height: 125,
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
@@ -554,26 +587,29 @@ class _FeatureCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
+              SizedBox(height: 5),
               Text(
                 title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: FontFamily.montserratBold,
                   color: AppColors.textPrimary,
-                  fontSize: 14,
+                  fontSize: 13,
                 ),
               ),
-              const SizedBox(height: 7),
-              Text(
-                description,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: FontFamily.montserratRegular,
-                  color: AppColors.textSecondary,
-                  fontSize: 9.5,
-                  height: 1.45,
-                ),
-              ),
+              // const SizedBox(height: 7),
+              // Text(
+              //   description,
+              //   maxLines: 3,
+              //   overflow: TextOverflow.ellipsis,
+              //   style: TextStyle(
+              //     fontFamily: FontFamily.montserratRegular,
+              //     color: AppColors.textSecondary,
+              //     fontSize: 9.5,
+              //     height: 1.45,
+              //   ),
+              // ),
             ],
           ),
         ),

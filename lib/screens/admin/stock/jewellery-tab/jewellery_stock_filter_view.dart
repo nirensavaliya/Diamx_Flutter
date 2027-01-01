@@ -1,121 +1,376 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../constant/service/jewellery_master_service.dart';
 import '../../../../providers/jewellery_stock_provider.dart';
 import '../../../../utills/app_colors.dart';
 import '../../../../utills/app_font.dart';
 
 /// Jewellery stock filter form shown when the Jewellery tab is selected
 /// in [StockScreen]. Uses our app's navy/gold design system.
-class JewelleryStockFilterView extends StatelessWidget {
+class JewelleryStockFilterView extends StatefulWidget {
   const JewelleryStockFilterView({super.key});
+
+  @override
+  State<JewelleryStockFilterView> createState() =>
+      _JewelleryStockFilterViewState();
+}
+
+class _JewelleryStockFilterViewState extends State<JewelleryStockFilterView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<JewelleryStockProvider>().loadMasters();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<JewelleryStockProvider>();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+      physics: const ClampingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         _buildHeader(context, p),
-        const SizedBox(height: 14),
+        const SizedBox(height: 0),
+        // if (p.isLoadingMasters) ...[
+        //   const LinearProgressIndicator(color: AppColors.navy),
+        //   const SizedBox(height: 10),
+        // ],
+        // if (p.mastersError != null) ...[
+        //   _buildError(p.mastersError!, () => p.loadMasters(force: true)),
+        //   const SizedBox(height: 10),
+        // ],
 
-        // Promotional Item
-        _buildSelectorCard(
-          context,
-          title: 'Promotional Item',
-          hint: 'Select promotional items',
-          selected: p.promotional,
-          onTap: () => _openMultiSelectDialog(
-            context,
-            title: 'Promotional Item',
-            options: JewelleryStockProvider.promotionalOptions,
-            initialSelected: p.promotional,
-            onDone: p.setPromotional,
-          ),
-        ),
+        _buildTextField('Jewellery No / Vendor Stock', p.jewelleryNoController),
+        const SizedBox(height: 10),
+        _buildTextField('Style No', p.styleNoController),
         const SizedBox(height: 10),
 
-        // Category
-        _buildSelectorCard(
-          context,
-          title: 'Category',
-          hint: 'Select category (Ring, Chain, Bracelet...)',
-          selected: p.categories,
-          onTap: () => _openMultiSelectDialog(
-            context,
-            title: 'Category',
-            options: JewelleryStockProvider.categoryOptions,
-            initialSelected: p.categories,
-            onDone: p.setCategories,
-          ),
+        _dropdown('Product Type', p.productTypeOptions, p.productTypes,
+                (v) => p.setSelection(p.productTypes, v)),
+        _dropdown('Jewellery For', p.jewelleryForOptions, p.jewelleryFor,
+                (v) => p.setSelection(p.jewelleryFor, v)),
+        _dropdown('Type', p.typeOptions, p.types, p.setTypes),
+        _dropdown(
+          'Sub Type',
+          p.subTypeOptions,
+          p.subTypes,
+              (v) => p.setSelection(p.subTypes, v),
+          hint: p.types.isEmpty
+              ? 'Select Type first'
+              : p.isLoadingSubTypes
+              ? 'Loading...'
+              : p.subTypeOptions.isEmpty
+              ? 'No Sub Type found'
+              : 'Select Sub Type',
         ),
-
-        // Subcategory — only visible after at least one Category is selected
-        if (p.categories.isNotEmpty) ...[
+        if (p.subTypeError != null) ...[
+          _buildError(p.subTypeError!, p.retrySubTypes),
           const SizedBox(height: 10),
-          _buildSelectorCard(
-            context,
-            title: 'Subcategory',
-            hint: 'Select subcategory',
-            selected: p.subcategories,
-            onTap: () => _openMultiSelectDialog(
-              context,
-              title: 'Subcategory',
-              options: p.availableSubcategories,
-              initialSelected: p.subcategories,
-              onDone: p.setSubcategories,
-            ),
-          ),
         ],
-        const SizedBox(height: 10),
+        _dropdown('Category', p.categoryOptions, p.categories,
+                (v) => p.setSelection(p.categories, v)),
+        _dropdown('Metal', p.metalOptions, p.metals,
+                (v) => p.setSelection(p.metals, v)),
+        _dropdown('Branch', p.branchOptions, p.branches,
+                (v) => p.setSelection(p.branches, v)),
 
-        // Shape
-        _buildShapeCard(p),
-        const SizedBox(height: 10),
-
-        // Metal
-        _buildSelectorCard(
-          context,
-          title: 'Metal',
-          hint: 'Select metal (G10K W, G14K Y...)',
-          selected: p.metals,
-          onTap: () => _openMultiSelectDialog(
-            context,
-            title: 'Select Metal',
-            options: JewelleryStockProvider.metalOptions,
-            initialSelected: p.metals,
-            onDone: p.setMetals,
-          ),
+        _buildRangeCard(
+          title: 'Metal Wt',
+          values: p.metalWtRange,
+          min: 0,
+          max: JewelleryStockProvider.metalWtMax,
+          onChanged: p.setMetalWtRange,
+          formatValue: (v) => v.toStringAsFixed(2),
         ),
         const SizedBox(height: 10),
-
-        // Status
+        _buildRangeCard(
+          title: 'Diamond Wt',
+          values: p.diamondWtRange,
+          min: 0,
+          max: JewelleryStockProvider.diamondWtMax,
+          onChanged: p.setDiamondWtRange,
+          formatValue: (v) => v.toStringAsFixed(2),
+        ),
+        const SizedBox(height: 10),
+        _buildUploadedOn(context, p),
+        const SizedBox(height: 10),
         _buildStatusCard(p),
         const SizedBox(height: 10),
-
-        // Price $
-        _buildRangeCard(
-          title: 'Price \$',
-          values: p.priceRange,
-          min: 0,
-          max: JewelleryStockProvider.priceMax,
-          onChanged: p.setPriceRange,
-          formatValue: (v) => v.toStringAsFixed(2),
-        ),
-        const SizedBox(height: 10),
-
-        // Diamond Weight
-        _buildRangeCard(
-          title: 'Diamond Weight',
-          values: p.weightRange,
-          min: 0,
-          max: JewelleryStockProvider.weightMax,
-          onChanged: p.setWeightRange,
-          formatValue: (v) => v.toStringAsFixed(2),
-        ),
+        _buildWebStatusCard(p),
       ],
+    );
+  }
+
+  Widget _dropdown(
+      String title,
+      List<FilterOption> options,
+      Set<String> selected,
+      ValueChanged<Set<String>> onDone, {
+        String? hint,
+      }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _buildSelectorCard(
+        context,
+        title: title,
+        hint: hint ?? 'Select $title',
+        selected: options
+            .where((o) => selected.contains(o.id))
+            .map((o) => o.name)
+            .toList(),
+        onTap: () {
+          if (options.isEmpty) return;
+          _openMultiSelectDialog(
+            context,
+            title: title,
+            options: options,
+            initialSelected: selected,
+            onDone: onDone,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildError(String message, VoidCallback onRetry) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(color: Colors.red, fontSize: 12),
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Retry')),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Text fields, Uploaded On
+  // -------------------------------------------------------------------------
+
+  Widget _buildCard(String title, Widget child) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratSemiBold,
+              fontSize: 13,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _decoration(String hint) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: color),
+    );
+
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(
+        fontFamily: FontFamily.montserratRegular,
+        fontSize: 11,
+        color: AppColors.textSecondary,
+      ),
+      isDense: true,
+      filled: true,
+      fillColor: AppColors.background,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      enabledBorder: border(AppColors.border),
+      focusedBorder: border(AppColors.primary),
+    );
+  }
+
+  Widget _buildTextField(String title, TextEditingController controller) {
+    return _buildCard(
+      title,
+      TextField(
+        controller: controller,
+        style: TextStyle(
+          fontFamily: FontFamily.montserratMedium,
+          fontSize: 12.5,
+          color: AppColors.text,
+        ),
+        decoration: _decoration('Enter $title'),
+      ),
+    );
+  }
+
+  Widget _buildUploadedOn(BuildContext context, JewelleryStockProvider p) {
+    Widget dateBox(
+        String hint,
+        DateTime? value,
+        ValueChanged<DateTime> onPicked,
+        ) {
+      final text = value == null
+          ? hint
+          : '${value.day.toString().padLeft(2, '0')}/'
+          '${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+      return Expanded(
+        child: OutlinedButton.icon(
+          onPressed: () async {
+            final date = await showDatePicker(
+              context: context,
+              initialDate: value ?? DateTime.now(),
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+            );
+            if (date != null) onPicked(date);
+          },
+          icon: const Icon(Icons.calendar_today_outlined, size: 15),
+          label: Text(text, style: const TextStyle(fontSize: 11.5)),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.navy,
+            side: const BorderSide(color: AppColors.border),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildCard(
+      'Uploaded On',
+      Row(
+        children: [
+          dateBox('From Date', p.uploadedFrom, p.setUploadedFrom),
+          const SizedBox(width: 10),
+          dateBox('To Date', p.uploadedTo, p.setUploadedTo),
+        ],
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Web Online / Offline (ek row mein)
+  // -------------------------------------------------------------------------
+
+  Widget _buildWebStatusCard(JewelleryStockProvider p) {
+    Widget radio(String label) {
+      final isSelected = p.webStatus == label;
+      return Expanded(
+        child: InkWell(
+          onTap: () => p.toggleWebStatus(label),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  size: 20,
+                  color: isSelected ? const Color(0xFFBC8427) : AppColors.navy,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: FontFamily.montserratSemiBold,
+                      fontSize: 11.5,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildCard(
+      'Web Online / Offline',
+      // Material: ripple white card ke upar dikhe
+      Material(
+        type: MaterialType.transparency,
+        child: Row(children: [radio('Web Online'), radio('Web Offline')]),
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Status Card
+  // -------------------------------------------------------------------------
+
+  Widget _buildStatusCard(JewelleryStockProvider p) {
+    Widget chip(String label, bool isSelected, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: isSelected
+                ? const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
+            )
+                : null,
+            color: isSelected ? null : AppColors.background,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? Colors.transparent : AppColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: FontFamily.montserratSemiBold,
+              fontSize: 11.5,
+              color: isSelected ? Colors.white : AppColors.text,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _buildCard(
+      'Status',
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          chip(
+            'All',
+            p.statuses.length == JewelleryStockProvider.statusOptions.length,
+            p.toggleAllStatuses,
+          ),
+          for (final status in JewelleryStockProvider.statusOptions)
+            chip(
+              status,
+              p.statuses.contains(status),
+                  () => p.toggleStatus(status),
+            ),
+        ],
+      ),
     );
   }
 
@@ -171,10 +426,10 @@ class JewelleryStockFilterView extends StatelessWidget {
                   items: JewelleryStockProvider.sortOptions
                       .map(
                         (opt) => DropdownMenuItem<String>(
-                          value: opt,
-                          child: Text(opt),
-                        ),
-                      )
+                      value: opt,
+                      child: Text(opt),
+                    ),
+                  )
                       .toList(),
                   onChanged: (val) {
                     if (val != null) p.setSortBy(val);
@@ -183,36 +438,6 @@ class JewelleryStockFilterView extends StatelessWidget {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: InkWell(
-            onTap: p.resetFilters,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.cancel_outlined,
-                    size: 16,
-                    color: AppColors.navy,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Clear All',
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratSemiBold,
-                      fontSize: 11,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ],
     );
@@ -223,12 +448,12 @@ class JewelleryStockFilterView extends StatelessWidget {
   // -------------------------------------------------------------------------
 
   Widget _buildSelectorCard(
-    BuildContext context, {
-    required String title,
-    required String hint,
-    required Set<String> selected,
-    required VoidCallback onTap,
-  }) {
+      BuildContext context, {
+        required String title,
+        required String hint,
+        required List<String> selected,
+        required VoidCallback onTap,
+      }) {
     final hasSelection = selected.isNotEmpty;
 
     return Material(
@@ -307,24 +532,24 @@ class JewelleryStockFilterView extends StatelessWidget {
                   children: selected
                       .map(
                         (item) => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.navy.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            item,
-                            style: TextStyle(
-                              fontFamily: FontFamily.montserratSemiBold,
-                              fontSize: 10.5,
-                              color: AppColors.navy,
-                            ),
-                          ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.navy.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        item,
+                        style: TextStyle(
+                          fontFamily: FontFamily.montserratSemiBold,
+                          fontSize: 10.5,
+                          color: AppColors.navy,
                         ),
-                      )
+                      ),
+                    ),
+                  )
                       .toList(),
                 ),
             ],
@@ -335,163 +560,7 @@ class JewelleryStockFilterView extends StatelessWidget {
   }
 
   // -------------------------------------------------------------------------
-  // Shape Card
-  // -------------------------------------------------------------------------
-
-  Widget _buildShapeCard(JewelleryStockProvider p) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Shape',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratSemiBold,
-              fontSize: 13,
-              color: AppColors.text,
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 70,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: JewelleryStockProvider.shapeOptions.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final shape = JewelleryStockProvider.shapeOptions[index];
-                final isSelected = p.shapes.contains(shape);
-
-                return GestureDetector(
-                  onTap: () => p.toggleShape(shape),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 62,
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
-                            )
-                          : null,
-                      color: isSelected ? null : AppColors.background,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.transparent
-                            : AppColors.border,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.diamond_outlined,
-                          size: 24,
-                          color: isSelected ? Colors.white : AppColors.navy,
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          shape,
-                          style: TextStyle(
-                            fontFamily: FontFamily.montserratBold,
-                            fontSize: 10,
-                            color: isSelected
-                                ? Colors.white
-                                : AppColors.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // Status Card (Available, On Memo)
-  // -------------------------------------------------------------------------
-
-  Widget _buildStatusCard(JewelleryStockProvider p) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Status',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratSemiBold,
-              fontSize: 13,
-              color: AppColors.text,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: JewelleryStockProvider.statusOptions.map((status) {
-              final isSelected = p.statuses.contains(status);
-              return GestureDetector(
-                onTap: () => p.toggleStatus(status),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: isSelected
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFDDAE55), Color(0xFFBC8427)],
-                          )
-                        : null,
-                    color: isSelected ? null : AppColors.background,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected
-                          ? Colors.transparent
-                          : AppColors.border,
-                    ),
-                  ),
-                  child: Text(
-                    status,
-                    style: TextStyle(
-                      fontFamily: FontFamily.montserratSemiBold,
-                      fontSize: 11.5,
-                      color: isSelected ? Colors.white : AppColors.text,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // Range Slider Card (Price $, Diamond Weight)
+  // Range Slider Card (Metal Wt, Diamond Wt)
   // -------------------------------------------------------------------------
 
   Widget _buildRangeCard({
@@ -570,12 +639,12 @@ class JewelleryStockFilterView extends StatelessWidget {
   // -------------------------------------------------------------------------
 
   Future<void> _openMultiSelectDialog(
-    BuildContext context, {
-    required String title,
-    required List<String> options,
-    required Set<String> initialSelected,
-    required ValueChanged<Set<String>> onDone,
-  }) async {
+      BuildContext context, {
+        required String title,
+        required List<FilterOption> options,
+        required Set<String> initialSelected,
+        required ValueChanged<Set<String>> onDone,
+      }) async {
     final temp = Set<String>.from(initialSelected);
 
     final confirmed = await showDialog<bool>(
@@ -584,7 +653,7 @@ class JewelleryStockFilterView extends StatelessWidget {
         return StatefulBuilder(
           builder: (context, setState) {
             final allSelected =
-                options.isNotEmpty && temp.length == options.length;
+                options.isNotEmpty && options.every((o) => temp.contains(o.id));
 
             return Dialog(
               backgroundColor: Colors.white,
@@ -624,7 +693,7 @@ class JewelleryStockFilterView extends StatelessWidget {
                           } else {
                             temp
                               ..clear()
-                              ..addAll(options);
+                              ..addAll(options.map((o) => o.id));
                           }
                         });
                       },
@@ -645,7 +714,7 @@ class JewelleryStockFilterView extends StatelessWidget {
                                   } else {
                                     temp
                                       ..clear()
-                                      ..addAll(options);
+                                      ..addAll(options.map((o) => o.id));
                                   }
                                 });
                               },
@@ -671,14 +740,14 @@ class JewelleryStockFilterView extends StatelessWidget {
                         itemCount: options.length,
                         itemBuilder: (_, index) {
                           final item = options[index];
-                          final checked = temp.contains(item);
+                          final checked = temp.contains(item.id);
                           return InkWell(
                             onTap: () {
                               setState(() {
                                 if (checked) {
-                                  temp.remove(item);
+                                  temp.remove(item.id);
                                 } else {
-                                  temp.add(item);
+                                  temp.add(item.id);
                                 }
                               });
                             },
@@ -695,16 +764,16 @@ class JewelleryStockFilterView extends StatelessWidget {
                                     onChanged: (_) {
                                       setState(() {
                                         if (checked) {
-                                          temp.remove(item);
+                                          temp.remove(item.id);
                                         } else {
-                                          temp.add(item);
+                                          temp.add(item.id);
                                         }
                                       });
                                     },
                                   ),
                                   Expanded(
                                     child: Text(
-                                      item,
+                                      item.name,
                                       style: TextStyle(
                                         fontFamily: FontFamily.montserratMedium,
                                         fontSize: 12.5,

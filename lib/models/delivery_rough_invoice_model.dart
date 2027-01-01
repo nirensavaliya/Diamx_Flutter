@@ -2,6 +2,7 @@ double _d(dynamic v) =>
     v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
+String _phone(dynamic v) => _s(v) == '0' ? '' : _s(v);
 
 class RoughInvoiceDeliveryItem {
   final int roughSalesId;
@@ -51,6 +52,12 @@ class RoughInvoiceDeliveryItem {
   final String deliverBy;
   final String deliverAssignBy;
   final String deliverDate;
+  final String billingCompanyName;
+  final String billingName;
+  final String mailTelephoneNo;
+  final String shippingCompanyName;
+  final String shipTelephoneNo;
+
 
   const RoughInvoiceDeliveryItem({
     required this.roughSalesId,
@@ -100,6 +107,12 @@ class RoughInvoiceDeliveryItem {
     this.deliverBy = '',
     this.deliverAssignBy = '',
     this.deliverDate = '',
+    this.billingCompanyName = '',
+    this.billingName = '',
+    this.mailTelephoneNo = '',
+    this.shippingCompanyName = '',
+    this.shipTelephoneNo = '',
+
   });
 
   factory RoughInvoiceDeliveryItem.fromJson(Map<String, dynamic> j) {
@@ -163,6 +176,12 @@ class RoughInvoiceDeliveryItem {
       deliverBy: _s(j['Deliver_By']),
       deliverAssignBy: _s(j['Deliver_Assign_By']),
       deliverDate: _s(j['Deliver_Date']),
+      billingCompanyName: _s(j['BillingCompanyName']),
+      billingName: _s(j['BillingName']),
+      mailTelephoneNo: _phone(j['Mail_Telephone_No']),
+      shippingCompanyName: _s(j['ShippingCompanyName']),
+      shipTelephoneNo: _phone(j['ShipTelephoneNo']),
+
     );
   }
 

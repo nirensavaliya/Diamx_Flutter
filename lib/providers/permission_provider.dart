@@ -66,6 +66,42 @@ class PermissionProvider extends ChangeNotifier {
   bool get canViewRoughSaleOfficeDelivery =>
       canView(FormCodes.roughSaleOfficeDelivery);
 
+  bool get canViewMemoReturnDelivery =>
+      canView(FormCodes.memoReturnDelivery);
+  bool get canViewMemoReturnOfficeDelivery =>
+      canView(FormCodes.memoReturnOfficeDelivery);
+  bool get canViewSaleReturnDelivery =>
+      canView(FormCodes.saleReturnDelivery);
+  bool get canViewSaleReturnOfficeDelivery =>
+      canView(FormCodes.saleReturnOfficeDelivery);
+
+  bool get canViewJewelleryMemoReturnDelivery =>
+      canView(FormCodes.jewelleryMemoReturnDelivery);
+  bool get canViewJewelleryMemoReturnOfficeDelivery =>
+      canView(FormCodes.jewelleryMemoReturnOfficeDelivery);
+  bool get canViewJewellerySaleReturnDelivery =>
+      canView(FormCodes.jewellerySaleReturnDelivery);
+  bool get canViewJewellerySaleReturnOfficeDelivery =>
+      canView(FormCodes.jewellerySaleReturnOfficeDelivery);
+
+  bool get canViewMixMemoReturnDelivery =>
+      canView(FormCodes.mixMemoReturnDelivery);
+  bool get canViewMixMemoReturnOfficeDelivery =>
+      canView(FormCodes.mixMemoReturnOfficeDelivery);
+  bool get canViewMixSaleReturnDelivery =>
+      canView(FormCodes.mixSaleReturnDelivery);
+  bool get canViewMixSaleReturnOfficeDelivery =>
+      canView(FormCodes.mixSaleReturnOfficeDelivery);
+
+  bool get canViewRoughMemoReturnDelivery =>
+      canView(FormCodes.roughMemoReturnDelivery);
+  bool get canViewRoughMemoReturnOfficeDelivery =>
+      canView(FormCodes.roughMemoReturnOfficeDelivery);
+  bool get canViewRoughSaleReturnDelivery =>
+      canView(FormCodes.roughSaleReturnDelivery);
+  bool get canViewRoughSaleReturnOfficeDelivery =>
+      canView(FormCodes.roughSaleReturnOfficeDelivery);
+
   /// Home card: show if Stock form OR any module delivery form is viewable.
   bool get canAccessMemoDeliveryScreen =>
       canViewMemoDelivery ||
@@ -90,6 +126,36 @@ class PermissionProvider extends ChangeNotifier {
       canViewJewellerySaleOfficeDelivery ||
       canViewMixSaleOfficeDelivery ||
       canViewRoughSaleOfficeDelivery;
+
+  bool get canAccessMemoReturnScreen =>
+      canViewMemoReturnDelivery ||
+      canViewJewelleryMemoReturnDelivery ||
+      canViewMixMemoReturnDelivery ||
+      canViewRoughMemoReturnDelivery;
+
+  bool get canAccessSaleReturnScreen =>
+      canViewSaleReturnDelivery ||
+      canViewJewellerySaleReturnDelivery ||
+      canViewMixSaleReturnDelivery ||
+      canViewRoughSaleReturnDelivery;
+
+  bool get canAccessMemoReturnOfficeScreen =>
+      canViewMemoReturnOfficeDelivery ||
+      canViewJewelleryMemoReturnOfficeDelivery ||
+      canViewMixMemoReturnOfficeDelivery ||
+      canViewRoughMemoReturnOfficeDelivery;
+
+  bool get canAccessSaleReturnOfficeScreen =>
+      canViewSaleReturnOfficeDelivery ||
+      canViewJewellerySaleReturnOfficeDelivery ||
+      canViewMixSaleReturnOfficeDelivery ||
+      canViewRoughSaleReturnOfficeDelivery;
+
+  bool get hasAnyReturnScreen =>
+      canAccessMemoReturnScreen ||
+      canAccessSaleReturnScreen ||
+      canAccessMemoReturnOfficeScreen ||
+      canAccessSaleReturnOfficeScreen;
 
   bool get canPrintMemoDelivery => canPrint(FormCodes.memoDelivery);
   bool get canPrintSaleDelivery => canPrint(FormCodes.saleDelivery);
@@ -217,7 +283,6 @@ class PermissionProvider extends ChangeNotifier {
           .map((e) => FormPermission.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } catch (_) {
-      // Ignore corrupt cache.
       return const [];
     }
   }

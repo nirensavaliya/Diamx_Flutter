@@ -19,12 +19,14 @@ class DashboardStockProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _error;
+  String _selectedType = '';
   List<DashboardStockSummary> _stockSummary = [];
   List<DashboardSaleMemo> _saleMemo = [];
   List<DashboardTransaction> _transactions = [];
 
   bool get isLoading => _isLoading;
   String? get error => _error;
+  String get selectedType => _selectedType;
   List<DashboardStockSummary> get stockSummary =>
       List.unmodifiable(_stockSummary);
   List<DashboardSaleMemo> get saleMemo => List.unmodifiable(_saleMemo);
@@ -71,8 +73,11 @@ class DashboardStockProvider extends ChangeNotifier {
   }
 
   /// [branchId] == null ya 0 ("All Branches") hone par loginUser.branchId bhejega.
-  Future<void> loadDashboardStock({int? branchId}) async {
+  /// [type] null ho to last selected type use hoga. Default "".
+  Future<void> loadDashboardStock({int? branchId, String? type}) async {
     if (_isLoading) return;
+
+    if (type != null) _selectedType = type;
 
     _isLoading = true;
     _error = null;
@@ -98,7 +103,10 @@ class DashboardStockProvider extends ChangeNotifier {
         ApiConstants.getDashboardStock,
         data: {
           'login': loginUser.toJson(),
-          'filters': {'Branch_Id': effectiveBranchId},
+          'filters': {
+            'Branch_Id': effectiveBranchId,
+            'Type': _selectedType,
+          },
           'Product_ID': productId,
         },
       );

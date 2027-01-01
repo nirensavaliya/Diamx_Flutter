@@ -71,9 +71,28 @@ class ApiConstants {
   static const String getMixInvoiceDelivery = 'get-Mix-Invoice-Delivery';
   static const String getRoughInvoiceDelivery = 'get-Rough-Invoice-Delivery';
 
-  // static const String
+//return
+  static const String getMemoReturnDelivery = 'get-Memo-Return-Delivery';
+  static const String getJewelleryMemoReturnDelivery = 'get-Jewellery-Memo-Return-Delivery';
+  static const String getMixMemoReturnDelivery = 'get-Mix-Memo-Return-Delivery';
+  static const String getRoughMemoReturnDelivery = 'get-Rough-Memo-Return-Delivery';
+  static const String getSaleReturnDelivery = 'get-Sale-Return-Delivery';
+  static const String getJewellerySaleReturnDelivery = 'get-Jewellery-Sale_Return-Delivery';
+  static const String getMixInvoiceReturnDelivery = 'get-Mix-Invoice-Return-Delivery';
+  static const String getRoughInvoiceReturnDelivery = 'get-Rough-Invoice-Return-Delivery';
+  static const String jewelleryStockSearchGetData = 'jewellery-stock-search-getdata';
+  static const String getJewelleryStockSearchDetails = 'get-jewellery-stock-search-details';
+  static const String getJewelleryMasterDataList = 'jewellery-master-data-list';
+  static const String getJewellerySubTypeList = 'jewellery-mastertypevalue-subtype-list';
+  static const String getJewelleryCategoryList = 'jewellery-category-list';
+  static const String getJewelleryMetalList = 'jewellery-base-metal-Purity-And-Color-Rate';
+  static const String getBranchList = 'get-branch-list';
+  static const String getMixMasterDataList = 'mix-master-data-list';
+  static const String getMixSizeList = 'mix-size-list';
+  static const String mixStockSearchGetData = 'mix-stock-search-getdata';
+
 
   /// Stock search filters ka live total count (Search button ka badge).
   static const String stockCount = 'stock-count';
-
+  static const String verifyTwoFA = 'verify-TwoFA';
 }

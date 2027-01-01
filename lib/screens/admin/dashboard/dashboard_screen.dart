@@ -51,6 +51,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int? _lastSessionBranchId;
   bool _branchLoading = false;
   String? _branchError;
+  String _selectedType = '';
+
+  static const List<MapEntry<String, String>> _typeItems = [
+    MapEntry('', 'All'),
+    MapEntry('ROUGH', 'ROUGH'),
+    MapEntry('JEWELLERY', 'JEWELLERY'),
+    MapEntry('CERTI', 'CERTI'),
+    MapEntry('MIX', 'MIX'),
+  ];
 
   @override
   void initState() {
@@ -172,7 +181,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-                  child: _buildBranchDropdown(),
+                  child: Row(
+                    children: [
+                      Expanded(child: _buildBranchDropdown()),
+                      const SizedBox(width: 10),
+                      Expanded(child: _buildTypeDropdown()),
+                    ],
+                  ),
                 ),
                 Expanded(
                   child: SingleChildScrollView(
@@ -250,7 +265,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // BRANCH DROPDOWN
   Widget _buildBranchDropdown() {
-    // value 0 = "All Branches", others use Ledger_Id
     final items = <MapEntry<int, String>>[
       const MapEntry(0, 'All Branches'),
       ..._branches.map((b) => MapEntry(b.ledgerId, b.displayName)),
@@ -369,10 +383,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: InputDecorator(
                       isEmpty: selectedName == null,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(
-                          Icons.apartment_outlined,
-                          color: AppColors.primary,
-                        ),
+                        // prefixIcon: const Icon(
+                        //   Icons.apartment_outlined,
+                        //   color: AppColors.primary,
+                        // ),
                         suffixIcon: _branchLoading
                             ? const Padding(
                                 padding: EdgeInsets.all(14),
@@ -432,7 +446,162 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ],
     );
-  } // SUMMARY CARDS
+  }
+
+  Widget _buildTypeDropdown() {
+    final selectedItem = _typeItems.where((e) => e.key == _selectedType);
+    final selectedName =
+        selectedItem.isNotEmpty ? selectedItem.first.value : 'All';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Type',
+          style: TextStyle(
+            fontFamily: FontFamily.montserratSemiBold,
+            color: AppColors.textPrimary,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final menuWidth = constraints.maxWidth;
+
+              return MenuAnchor(
+                alignmentOffset: Offset.zero,
+                style: MenuStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+                  maximumSize: WidgetStatePropertyAll(Size(menuWidth, 280)),
+                  backgroundColor: const WidgetStatePropertyAll(
+                    AppColors.surface,
+                  ),
+                  elevation: const WidgetStatePropertyAll(6),
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(vertical: 6),
+                  ),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                menuChildren: _typeItems.map((e) {
+                  final isSelected = _selectedType == e.key;
+
+                  return SizedBox(
+                    width: menuWidth,
+                    child: MenuItemButton(
+                      onPressed: () {
+                        setState(() => _selectedType = e.key);
+                        context.read<DashboardStockProvider>().loadDashboardStock(
+                              branchId: _selectedBranchId,
+                              type: e.key,
+                            );
+                      },
+                      style: ButtonStyle(
+                        minimumSize: const WidgetStatePropertyAll(
+                          Size(double.infinity, 46),
+                        ),
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              e.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: isSelected
+                                    ? FontFamily.montserratSemiBold
+                                    : FontFamily.montserratMedium,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+                builder: (context, controller, child) {
+                  return InkWell(
+                    onTap: () {
+                      if (controller.isOpen) {
+                        controller.close();
+                      } else {
+                        controller.open();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(15),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        // prefixIcon: const Icon(
+                        //   Icons.category_outlined,
+                        //   color: AppColors.primary,
+                        // ),
+                        suffixIcon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.primary,
+                          size: 22,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 17,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: AppColors.secondary,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.6,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        selectedName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: FontFamily.montserratMedium,
+                          color: AppColors.textPrimary,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // SUMMARY CARDS
 
   String _fmtAmt(double v) {
     final fixed = v.toStringAsFixed(2);

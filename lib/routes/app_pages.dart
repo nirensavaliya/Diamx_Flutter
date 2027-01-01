@@ -23,6 +23,10 @@ import '../providers/memo_office_delivery_print_provider.dart';
 import '../providers/memo_office_delivery_provider.dart';
 import '../providers/memo_print_provider.dart';
 import '../providers/memo_provider.dart';
+import '../providers/invoice_return_office_provider.dart';
+import '../providers/invoice_return_provider.dart';
+import '../providers/memo_return_office_provider.dart';
+import '../providers/memo_return_provider.dart';
 import '../screens/admin/navigation/admin_navigation_screen.dart';
 import '../screens/company_code/company_code_screen.dart';
 import '../screens/invoice/invoice_detail_screen.dart';
@@ -30,6 +34,10 @@ import '../screens/invoice/invoice_list_screen.dart';
 import '../screens/invoice/invoice_print_screen.dart';
 import '../screens/login/login_screen.dart';
 import '../screens/main/main_screen.dart';
+import '../screens/invoice-return-office/invoice_return_office_screen.dart';
+import '../screens/invoice-return/invoice_return_screen.dart';
+import '../screens/memo-return-office/memo_return_office_screen.dart';
+import '../screens/memo-return/memo_return_screen.dart';
 import '../screens/memo/memo_detail_screen.dart';
 import '../screens/memo/memo_print_screen.dart';
 import '../screens/memo/memo_screen.dart';
@@ -211,5 +219,23 @@ class AppPages {
       ],
       child: const AdminNavigationScreen(),
     ),
+
+    AppRoutes.memoReturn: (_) => ChangeNotifierProvider(
+      create: (_) => MemoReturnProvider(),
+      child: const MemoReturnScreen(),
+    ),
+    AppRoutes.saleReturn: (_) => ChangeNotifierProvider(
+      create: (_) => SaleReturnProvider(),
+      child: const InvoiceReturnScreen(),
+    ),
+    AppRoutes.memoReturnOffice: (_) => ChangeNotifierProvider(
+      create: (_) => MemoReturnOfficeProvider(),
+      child: const MemoReturnOfficeScreen(),
+    ),
+    AppRoutes.saleReturnOffice: (_) => ChangeNotifierProvider(
+      create: (_) => InvoiceReturnOfficeProvider(),
+      child: const InvoiceReturnOfficeScreen(),
+    ),
+
   };
 }

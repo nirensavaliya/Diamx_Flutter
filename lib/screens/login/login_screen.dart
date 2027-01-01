@@ -13,6 +13,43 @@ import '../../utills/app_colors.dart';
 import '../../utills/app_font.dart';
 import '../../utills/app_images.dart';
 import '../../widgets/app_loader.dart';
+import 'two_factor_screen.dart';
+
+/// Login / OTP success ke baad saved permissions se landing.
+Future<bool> openHomeAfterLogin(BuildContext context) async {
+  final isAdmin = GetStorageData.isAdminFromLoginData();
+  if (isAdmin) {
+    await GetStorageData.saveAdminLogin();
+  } else {
+    await GetStorageData.adminLogout();
+  }
+
+  if (!context.mounted) return false;
+
+  context.read<PermissionProvider>().reloadFromStorage();
+  context.read<BranchSessionProvider>().reloadFromStorage();
+  await context.read<GeneralSettingProvider>().load();
+  if (!context.mounted) return false;
+
+  final landingRoute = PermissionProvider.resolveLandingRoute();
+  if (landingRoute == null) {
+    await GetStorageData.clearLoginSession();
+    if (!context.mounted) return false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('No access. Please contact your administrator.'),
+      ),
+    );
+    return false;
+  }
+
+  Navigator.pushNamedAndRemoveUntil(
+    context,
+    landingRoute,
+    (route) => false,
+  );
+  return true;
+}
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -250,41 +287,20 @@ class _LoginCard extends StatelessWidget {
       return;
     }
 
-    // API response se admin check, aur flag save/clear.
-    final isAdmin = GetStorageData.isAdminFromLoginData();
-    if (isAdmin) {
-      await GetStorageData.saveAdminLogin();
-    } else {
-      await GetStorageData.adminLogout();
-    }
-
-    if (!context.mounted) return;
-
-    // Refresh app-wide permissions from storage (saved during login).
-    context.read<PermissionProvider>().reloadFromStorage();
-    context.read<BranchSessionProvider>().reloadFromStorage();
-    await context.read<GeneralSettingProvider>().load();
-    if (!context.mounted) return;
-
-    // Form permissions ke hisaab se landing: Dashboard → admin, DeliveryDashboard → main.
-    final landingRoute = PermissionProvider.resolveLandingRoute();
-    if (landingRoute == null) {
-      // Koi permission nahi → session clear karke login par hi rakho.
-      await GetStorageData.clearLoginSession();
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No access. Please contact your administrator.'),
+    if (provider.requiresTwoFa) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChangeNotifierProvider.value(
+            value: provider,
+            child: const TwoFactorScreen(),
+          ),
         ),
       );
       return;
     }
 
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      landingRoute,
-      (route) => false,
-    );
+    await openHomeAfterLogin(context);
   }
 
   // Future<void> _submit(BuildContext context) async {

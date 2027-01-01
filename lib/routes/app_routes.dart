@@ -24,4 +24,10 @@ class AppRoutes {
   static const String adminSettings = '/adminDashboard';
   static const String stockSearchResult = '/stock-search-result';
   static const String transaction = '/transaction-detail';
+
+  static const memoReturn = '/memo-return';
+  static const saleReturn = '/sale-return';
+  static const memoReturnOffice = '/memo-return-office';
+  static const saleReturnOffice = '/sale-return-office';
+
 }

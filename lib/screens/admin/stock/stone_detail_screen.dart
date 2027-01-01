@@ -1,14 +1,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
-import '../../../models/stock_model.dart';
 import '../../../models/stock_search_details_model.dart';
 import '../../../models/stock_search_model.dart';
 import '../../../providers/stock_provider.dart';
 import '../../../utills/app_colors.dart';
 import '../../../utills/app_font.dart';
 import '../../../utills/app_images.dart';
+import '../../../widgets/app_loader.dart';
 import '../dashboard/CommonScaffold.dart';
 import 'stock_screen.dart' hide StockItem, StockStatus;
 
@@ -27,34 +26,36 @@ class StockTransaction {
 
 // Stone Detail Screen
 
-class StoneDetailScreen extends StatelessWidget {
+class StoneDetailScreen extends StatefulWidget {
   final StockSearchRow item;
 
-  final List<StockTransaction> transactions;
+  // final List<StockTransaction> transactions;
 
   const StoneDetailScreen({
     super.key,
     required this.item,
-    this.transactions = const [
-      StockTransaction(
-        date: '30/11/2026',
-        title: 'Sale / PS/1473',
-        amount: '₹4,800',
-      ),
-      StockTransaction(
-        date: '12/10/2026',
-        title: 'Memo / M/0122',
-        amount: '₹4,500',
-      ),
-    ],
   });
+
+  @override
+  State<StoneDetailScreen> createState() => _StoneDetailScreenState();
+}
+
+class _StoneDetailScreenState extends State<StoneDetailScreen> {
+  StockSearchRow get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<StockProvider>().loadStoneDetail(item.stockId);
+    });
+  }
 
   static const Color _navy = Color(0xFF14213D);
   static const Color _text = Color(0xFF252D40);
-  static const Color _muted = Color(0xFF858DA0);
   static const Color _border = Color(0xFFE8EBF2);
   static const Color _blue = Color(0xFF3269C8);
-  static const Color _gold = Color(0xFFC99435);
 
   void _onShare() {
     // Add stone sharing functionality.
@@ -117,40 +118,59 @@ class StoneDetailScreen extends StatelessWidget {
           onTap: _onShare,
         ),
       ],
-      body: Container(
-        color: AppColors.background,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
-                children: [
-                  // Diamond Gallery
-                  _DiamondGallery(
-                    on360Tap: _on3DView,
+      body: Stack(
+        children: [
+          Container(
+            color: AppColors.background,
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+                    children: [
+                      if (provider.detailError != null && d == null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            provider.detailError!,
+                            style: TextStyle(
+                              fontFamily: FontFamily.montserratMedium,
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+
+                      // Diamond Gallery
+                      _DiamondGallery(
+                        on360Tap: _on3DView,
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Stone Details
+                      _buildDetailsCard(status, d),
+
+                      const SizedBox(height: 13),
+                      ..._buildExtraDetails(status, d),
+                      const SizedBox(height: 13),
+
+                      // Certificate and Media
+                      _buildMediaSection(),
+
+                      const SizedBox(height: 15),
+                    ],
                   ),
+                ),
 
-                  const SizedBox(height: 12),
-
-                  // Stone Details
-                  _buildDetailsCard(status,d),
-
-                  const SizedBox(height: 13),
-                  ..._buildExtraDetails(status, d),
-                  const SizedBox(height: 13),
-
-                  // Certificate and Media
-                  _buildMediaSection(),
-
-                  const SizedBox(height: 15),
-                ],
-              ),
+                // Fixed Bottom Actions
+                _buildBottomActions(),
+              ],
             ),
-
-            // Fixed Bottom Actions
-            _buildBottomActions(),
-          ],
-        ),
+          ),
+          if (provider.isDetailLoading)
+            const FullScreenLoader(message: 'Loading stone details...'),
+        ],
       ),
     );
   }
@@ -471,66 +491,6 @@ class StoneDetailScreen extends StatelessWidget {
     );
   }
 
-
-  Widget _buildTransactionsHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Transaction History',
-            style: TextStyle(
-              fontFamily: FontFamily.montserratBold,
-              fontSize: 14,
-              color: _text,
-            ),
-          ),
-        ),
-        GestureDetector(
-          onTap: _onViewAll,
-          child: Row(
-            children: [
-              Text(
-                'View All',
-                style: TextStyle(
-                  fontFamily: FontFamily.montserratBold,
-                  fontSize: 11,
-                  color: _blue,
-                ),
-              ),
-              const SizedBox(width: 3),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 15,
-                color: _blue,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyTransactions() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _border),
-      ),
-      child: const Center(
-        child: Text(
-          'No transactions available',
-          style: TextStyle(
-            fontSize: 12,
-            color: _muted,
-          ),
-        ),
-      ),
-    );
-  }
-
-
   Widget _buildBottomActions() {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -545,7 +505,7 @@ class StoneDetailScreen extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: _BottomAction(
+            child: BottomAction(
               icon: Icons.share_rounded,
               label: 'Share Details',
               background: _navy,
@@ -555,10 +515,10 @@ class StoneDetailScreen extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _BottomAction(
+            child: BottomAction(
               icon: Icons.file_download_outlined,
               label: 'Export Excel',
-              background: _gold,
+              background: AppColors.gold,
               foreground: Colors.white,
               onTap: _onExportExcel,
             ),
@@ -608,8 +568,6 @@ class _DiamondGallery extends StatefulWidget {
 
 class _DiamondGalleryState extends State<_DiamondGallery> {
   int selectedIndex = 0;
-
-  static const Color _gold = Color(0xFFC99435);
 
   @override
   Widget build(BuildContext context) {
@@ -726,7 +684,7 @@ class _DiamondGalleryState extends State<_DiamondGallery> {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: isSelected
-                            ? _gold
+                            ? AppColors.gold
                             : Colors.white.withValues(alpha: 0.28),
                         width: isSelected ? 1.7 : 0.8,
                       ),
@@ -1025,14 +983,14 @@ class _TransactionTile extends StatelessWidget {
 
 
 
-class _BottomAction extends StatelessWidget {
+class BottomAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color background;
   final Color foreground;
   final VoidCallback onTap;
 
-  const _BottomAction({
+  const BottomAction({
     required this.icon,
     required this.label,
     required this.background,

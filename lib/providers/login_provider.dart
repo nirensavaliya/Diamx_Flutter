@@ -56,6 +56,19 @@ class LoginProvider extends ChangeNotifier {
   bool get canOpenAdminDashboard => _canOpenAdminDashboard;
   bool get canOpenDeliveryDashboard => _canOpenDeliveryDashboard;
   String? get permissionError => _permissionError;
+
+
+  // ---- Two factor auth (memory only, never written to storage) ----
+  Map<String, dynamic>? _rawLogin; // "login" object exactly as the API sent it
+  LoginResult? _pendingResult;
+  String? _pendingPassword;
+  String? _pendingProductId;
+  bool _isVerifyingOtp = false;
+  String? _otpError;
+
+  bool get isVerifyingOtp => _isVerifyingOtp;
+  String? get otpError => _otpError;
+  bool get requiresTwoFa => _pendingResult != null;
   /// Clears the saved company (client) code so the user can enter another one.
   Future<void> changeCompanyCode() async {
     await clientCodeStorage.clearClientCode();
@@ -117,11 +130,19 @@ class LoginProvider extends ChangeNotifier {
     );
 
     final raw = response.data;
+    Map<String, dynamic>? rawMap;
     if (raw is Map<String, dynamic>) {
-      return LoginApiResponse.fromJson(raw);
+      rawMap = raw;
+    } else if (raw is Map) {
+      rawMap = Map<String, dynamic>.from(raw);
     }
-    if (raw is Map) {
-      return LoginApiResponse.fromJson(Map<String, dynamic>.from(raw));
+
+    if (rawMap != null) {
+      final result = rawMap['Result'];
+      if (result is Map && result['login'] is Map) {
+        _rawLogin = Map<String, dynamic>.from(result['login'] as Map);
+      }
+      return LoginApiResponse.fromJson(rawMap);
     }
 
     return const LoginApiResponse(
@@ -191,6 +212,7 @@ class LoginProvider extends ChangeNotifier {
         : null;
     _branchError = _selectedBranch == null ? 'Branch is required' : null;
     _loginError = null;
+    cancelTwoFa();
     notifyListeners();
 
     if (_usernameError != null ||
@@ -224,39 +246,39 @@ class LoginProvider extends ChangeNotifier {
             : (response.message.isNotEmpty
                   ? response.message
                   : 'Login failed. Please try again.');
+        cancelTwoFa();
         _isLoading = false;
         notifyListeners();
         return false;
       }
 
-      await _saveLoginSession(response.result!);
-      // Needed to call the login API again when the user changes branch.
-      await GetStorageData.saveString(
-        GetStorageData.loginPassword,
-        passwordController.text,
-      );
-      final departments = response.result!.departmentList;
-      debugPrint('Login DepartmentList count=${departments.length}');
-      for (final department in departments) {
-        debugPrint(
-          'Login Department → id=${department.departmentId}, '
-          'name=${department.departmentName}, '
-          'code=${department.deptCode}, '
-          'branch=${department.branchId} ${department.branchName}, '
-          'default=${department.isDefault}, '
-          'mfg=${department.mfgDeptId}',
-        );
+      if (response.result!.login.twoFaAuth) {
+        if (_rawLogin == null) {
+          _loginError = 'Login failed. Please try again.';
+          cancelTwoFa();
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+        _pendingResult = response.result;
+        _pendingPassword = passwordController.text;
+        _pendingProductId = productId;
+        _isLoading = false;
+        notifyListeners();
+        return true;
       }
-      await _loadFormPermissions(
-        loginUser: response.result!.login,
-        productId: productId,
+
+      await _finishLogin(
+        response.result!,
+        passwordController.text,
+        productId,
       );
-      _loginResult = response.result;
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (_) {
       _loginError = 'Unable to login. Please try again.';
+      cancelTwoFa();
       _isLoading = false;
       notifyListeners();
       return false;
@@ -299,6 +321,112 @@ class LoginProvider extends ChangeNotifier {
     } catch (_) {
       // Home will retry; don't block login.
     }
+  }
+
+
+  /// POST verify-TwoFA. The session is saved only when this succeeds.
+  Future<bool> verifyOtp(String otp) async {
+    if (_isVerifyingOtp) return false;
+
+    final result = _pendingResult;
+    final login = _rawLogin;
+    final password = _pendingPassword;
+    final productId = _pendingProductId;
+    if (result == null ||
+        login == null ||
+        password == null ||
+        productId == null) {
+      _otpError = 'Session expired. Please login again.';
+      notifyListeners();
+      return false;
+    }
+
+    _isVerifyingOtp = true;
+    _otpError = null;
+    notifyListeners();
+
+    try {
+      final requestData = {
+        'login': login,
+        'OTP': otp,
+        'Product_ID': productId,
+      };
+
+      debugPrint('========== VERIFY 2FA REQUEST ==========');
+      debugPrint('URL: ${ApiConstants.verifyTwoFA}');
+      debugPrint('REQUEST: ${const JsonEncoder.withIndent('  ').convert(requestData)}');
+
+      final response = await apiService.postRequest(
+        ApiConstants.verifyTwoFA,
+        data: requestData,
+      );
+
+      final raw = response.data;
+
+      final bodyStatus = raw is Map ? '${raw['StatusCode']}' : '';
+      if (response.statusCode == 204 || bodyStatus == '204') {
+        _otpError = 'Incorrect Code. Please try again.';
+        return false;
+      }
+      if (raw is! Map || raw['IsSuccess'] != true) {
+        final error = raw is Map ? '${raw['Error'] ?? ''}' : '';
+        final message = raw is Map ? '${raw['Message'] ?? ''}' : '';
+        _otpError = error.isNotEmpty
+            ? error
+            : (message.isNotEmpty ? message : 'Invalid code. Please try again.');
+        return false;
+      }
+
+      await _finishLogin(result, password, productId);
+      cancelTwoFa();
+      return true;
+    } catch (e) {
+      debugPrint('Verify 2FA error: $e');
+      _otpError = 'Unable to verify the code. Please try again.';
+      return false;
+    } finally {
+      _isVerifyingOtp = false;
+      notifyListeners();
+    }
+  }
+
+  /// Drops the half-finished login (back from the OTP screen).
+  void cancelTwoFa() {
+    _pendingResult = null;
+    _rawLogin = null;
+    _pendingPassword = null;
+    _pendingProductId = null;
+    _otpError = null;
+  }
+
+  void clearOtpError() {
+    if (_otpError == null) return;
+    _otpError = null;
+    notifyListeners();
+  }
+
+  /// Saves the session, password and permissions.
+  Future<void> _finishLogin(
+      LoginResult result,
+      String password,
+      String productId,
+      ) async {
+    await _saveLoginSession(result);
+    // Needed to call the login API again when the user changes branch.
+    await GetStorageData.saveString(GetStorageData.loginPassword, password);
+
+    for (final department in result.departmentList) {
+      debugPrint(
+        'Login Department → id=${department.departmentId}, '
+            'name=${department.departmentName}, '
+            'code=${department.deptCode}, '
+            'branch=${department.branchId} ${department.branchName}, '
+            'default=${department.isDefault}, '
+            'mfg=${department.mfgDeptId}',
+      );
+    }
+    await _loadFormPermissions(loginUser: result.login, productId: productId);
+    _loginResult = result;
   }
 
   @override

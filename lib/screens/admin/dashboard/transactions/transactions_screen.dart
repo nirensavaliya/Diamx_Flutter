@@ -51,8 +51,14 @@ class TransactionItem {
 class TransactionsScreen extends StatefulWidget {
   final VoidCallback? onBackTap;
   final VoidCallback? onMenuTap;
+  final bool showBack;
 
-  const TransactionsScreen({super.key, this.onBackTap, this.onMenuTap});
+  const TransactionsScreen({
+    super.key,
+    this.onBackTap,
+    this.onMenuTap,
+    this.showBack = false,
+  });
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -435,6 +441,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           children: [
             CommonScaffold(
       title: 'Transactions',
+      showBack: widget.showBack,
       onMenuTap: widget.onMenuTap,
       onBackTap: widget.onBackTap,
       titleWidget: _isSearchOpen ? _buildAppBarSearchField() : null,
@@ -1159,7 +1166,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
               child: Text(
-                '\$${memo.netAmt.toStringAsFixed(2)}',
+                '\$${memo.totalAmt.toStringAsFixed(2)}',
                 maxLines: 1,
                 style: TextStyle(
                   fontFamily: FontFamily.montserratBold,
@@ -1221,7 +1228,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   Widget _saleCard(AdminSaleInvoiceSummary sale) {
     final color = _colorFor(TransactionType.sale);
-    final amount = '\$${sale.netAmt.toStringAsFixed(2)}';
+    final amount = '\$${sale.totalAmt.toStringAsFixed(2)}';
 
     return InkWell(
       borderRadius: BorderRadius.circular(18),

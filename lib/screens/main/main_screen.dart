@@ -1,10 +1,12 @@
-import 'package:animated_notch_bottom_bar/animated_notch_bottom_bar/animated_notch_bottom_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/bottom_navigation_provider.dart';
+import '../../providers/admin_transaction_provider.dart';
 import '../../utills/app_colors.dart';
-import '../../utills/app_font.dart';
+import '../../utills/global.dart';
+import '../admin/dashboard/custom_app_drawer.dart';
+import '../admin/dashboard/transactions/transactions_screen.dart';
+import '../admin/stock/stock_screen.dart';
 import '../home/home_screen.dart';
 import '../profile/profile_screen.dart';
 
@@ -16,84 +18,67 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  late final NotchBottomBarController _notchController;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  @override
-  void initState() {
-    super.initState();
-    _notchController = NotchBottomBarController(
-      index: context.read<BottomNavigationProvider>().currentIndex,
+  void _openTransactions() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider(
+          create: (_) => AdminTransactionProvider()..loadMemoSummary(forceRefresh: true),
+          child: const TransactionsScreen(showBack: true),
+        ),
+      ),
+    );
+  }
+
+  void _openStock() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const StockScreen(showBack: true),
+      ),
+    );
+  }
+
+  void _openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(body: ProfileScreen()),
+      ),
     );
   }
 
   @override
-  void dispose() {
-    _notchController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Consumer<BottomNavigationProvider>(
-      builder: (context, provider, child) {
-        return Scaffold(
-          extendBody: true,
-          backgroundColor: AppColors.background,
-          body: IndexedStack(
-            index: provider.currentIndex,
-            children: const [HomeScreen(), ProfileScreen()],
-          ),
-          bottomNavigationBar: AnimatedNotchBottomBar(
-            bottomBarWidth: MediaQuery.of(context).size.width,
-            removeMargins: false,
-            notchBottomBarController: _notchController,
-            color: AppColors.primaryDark,
-            notchColor: AppColors.accent,
-            notchGradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.accent, AppColors.primaryLight],
-            ),
-            showShadow: true,
-            shadowElevation: 12,
-            elevation: 8,
-            showLabel: true,
-            itemLabelStyle: TextStyle(
-              fontFamily: FontFamily.montserratSemiBold,
-              color: AppColors.white,
-              fontSize: 11,
-            ),
-            durationInMilliSeconds: 300,
-            bottomBarHeight: 72,
-            kIconSize: 24,
-            kBottomRadius: 28,
-            circleMargin: 8,
-            topMargin: 10,
-            bottomBarItems: const [
-              BottomBarItem(
-                inActiveItem: Icon(Icons.home_outlined, color: Colors.white70),
-                activeItem: Icon(
-                  Icons.home_rounded,
-                  color: AppColors.primaryDark,
-                ),
-                itemLabel: 'Home',
-              ),
-              BottomBarItem(
-                inActiveItem: Icon(
-                  Icons.person_outline_rounded,
-                  color: Colors.white70,
-                ),
-                activeItem: Icon(
-                  Icons.person_rounded,
-                  color: AppColors.primaryDark,
-                ),
-                itemLabel: 'Profile',
-              ),
-            ],
-            onTap: provider.changeTab,
-          ),
-        );
-      },
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: AppColors.background,
+      drawer: CustomAppDrawer(
+        mainMenuOnly: true,
+        onLogoutTap: () => showLogoutDialog(context),
+        onItemSelected: (index) {
+          if (index == 8) {
+            return;
+          }
+          if (index == 7) {
+            _openTransactions();
+            return;
+          }
+          if (index == 13) {
+            _openStock();
+            return;
+          }
+          if (index == 14) {
+            _openProfile();
+          }
+        },
+      ),
+      body: HomeScreen(
+        onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+        onProfileTap: _openProfile,
+      ),
     );
   }
 }

@@ -4,22 +4,49 @@ import 'package:provider/provider.dart';
 
 import '../../../../models/jewellery_stock_model.dart';
 import '../../../../providers/jewellery_stock_provider.dart';
-import '../../../../providers/stock_provider.dart';
 import '../../../../utills/app_colors.dart';
 import '../../../../utills/app_font.dart';
 import '../../../../widgets/app_loader.dart';
 import 'jewellery_stock_detail_screen.dart';
 
-class JewelleryStockResultScreen extends StatelessWidget {
+class JewelleryStockResultScreen extends StatefulWidget {
   const JewelleryStockResultScreen({super.key});
+
+  @override
+  State<JewelleryStockResultScreen> createState() =>
+      _JewelleryStockResultScreenState();
+}
+
+class _JewelleryStockResultScreenState extends State<JewelleryStockResultScreen> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.extentAfter < 1200) {
+      context.read<JewelleryStockProvider>().loadMoreJewelleryStocks();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<JewelleryStockProvider>();
     final items = p.jewelleryResults;
     final searching = p.isJewellerySearching;
-
-    final itemCount = 1 + (items.isEmpty ? 1 : items.length);
+    final itemCount =
+        1 + (items.isEmpty ? 1 : items.length) + (p.isJewelleryMoreLoading ? 1 : 0);
 
     return CommonScaffold(
       title: 'Jewellery Result',
@@ -29,6 +56,7 @@ class JewelleryStockResultScreen extends StatelessWidget {
           Container(
             color: AppColors.background,
             child: ListView.builder(
+              controller: _scroll,
               cacheExtent: 800,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 30),
@@ -70,19 +98,41 @@ class JewelleryStockResultScreen extends StatelessWidget {
                   return _emptyState();
                 }
 
-                final item = items[index - 1];
+                final i = index - 1;
+                if (i >= items.length) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    ),
+                  );
+                }
+
+                final item = items[i];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RepaintBoundary(
                     child: _JewelleryCard(
                       item: item,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              JewelleryStockDetailScreen(item: item),
-                        ),
-                      ),
+                      onTap: () {
+                        final provider = context.read<JewelleryStockProvider>();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChangeNotifierProvider.value(
+                              value: provider,
+                              child: JewelleryStockDetailScreen(
+                                stockId: item.stockId,
+                                item: item,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 );
@@ -96,7 +146,6 @@ class JewelleryStockResultScreen extends StatelessWidget {
     );
   }
 
-  // ---------- Header ----------
   Widget _header(int count) {
     return Row(
       children: [
@@ -114,13 +163,12 @@ class JewelleryStockResultScreen extends StatelessWidget {
     );
   }
 
-  // ---------- Summary ----------
   String _fmt(double v, {int decimals = 2}) {
     final fixed = v.toStringAsFixed(decimals);
     final parts = fixed.split('.');
     final withCommas = parts[0].replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+$)'),
-          (_) => ',',
+      (_) => ',',
     );
     return parts.length > 1 ? '$withCommas.${parts[1]}' : withCommas;
   }
@@ -195,7 +243,6 @@ class JewelleryStockResultScreen extends StatelessWidget {
     );
   }
 
-  // ---------- Empty ----------
   Widget _emptyState() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 35),
@@ -228,8 +275,6 @@ class JewelleryStockResultScreen extends StatelessWidget {
   }
 }
 
-// ======================= Jewellery Card =======================
-
 class _JewelleryCard extends StatelessWidget {
   final JewelleryStockItem item;
   final VoidCallback? onTap;
@@ -240,9 +285,16 @@ class _JewelleryCard extends StatelessWidget {
   static const Color _blue = Color(0xFF1F6FEB);
   static const Color _border = Color(0xFFE8EBF2);
 
+  String _colorClarity() {
+    if (item.color.isEmpty && item.clarity.isEmpty) return '';
+    if (item.clarity.isEmpty) return item.color;
+    if (item.color.isEmpty) return item.clarity;
+    return '${item.color} / ${item.clarity}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final statusColor = jewelleryStockStatusColor(item.status);
+    final statusColor = jewelleryStockStatusColor(item.stockStatus);
 
     return Material(
       color: Colors.transparent,
@@ -274,18 +326,17 @@ class _JewelleryCard extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Row 1: thumb + name + status
-                            // Row 1: name + number (left) | status (end me)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          item.name,
+                                          item.jewelleryName,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -309,12 +360,14 @@ class _JewelleryCard extends StatelessWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  _StatusBadge(label: item.status, color: statusColor),
+                                  _StatusBadge(
+                                    label: item.stockStatus,
+                                    color: statusColor,
+                                  ),
                                 ],
                               ),
                             ),
                             Container(height: 0.7, color: _border),
-                            // Row 2: type / metal / metal wt / diamond ct
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
                               child: Row(
@@ -324,20 +377,19 @@ class _JewelleryCard extends StatelessWidget {
                                   Expanded(
                                     child: _cell(
                                       'METAL WT',
-                                      '${item.metalWeight.toStringAsFixed(2)} g',
+                                      '${item.totalMetalWeight.toStringAsFixed(2)} g',
                                     ),
                                   ),
                                   Expanded(
                                     child: _cell(
                                       'DIAMOND',
-                                      '${item.stoneWeight.toStringAsFixed(2)} ct',
+                                      '${item.totalStoneWeight.toStringAsFixed(2)} ct',
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             Container(height: 0.7, color: _border),
-                            // Row 3: shape / color-clarity / price
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
                               child: Row(
@@ -346,13 +398,13 @@ class _JewelleryCard extends StatelessWidget {
                                   Expanded(
                                     child: _cell(
                                       'COLOR / CLARITY',
-                                      '${item.color} / ${item.clarity}',
+                                      _colorClarity(),
                                     ),
                                   ),
                                   Expanded(
                                     child: _cell(
-                                      'PRICE',
-                                      '\$${item.price.toStringAsFixed(2)}',
+                                      'FINAL COST',
+                                      '\$${item.finalCost.toStringAsFixed(2)}',
                                       valueColor: _blue,
                                       valueSize: 12,
                                     ),
@@ -389,37 +441,12 @@ class _JewelleryCard extends StatelessWidget {
     );
   }
 
-  Widget _thumb() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 56,
-        height: 56,
-        color: _navy.withValues(alpha: 0.06),
-        child: item.hasImage
-            ? Image.network(
-          item.image,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const Icon(
-            Icons.broken_image_outlined,
-            color: Color(0xFF858EA2),
-          ),
-        )
-            : const Icon(
-          Icons.auto_awesome_rounded,
-          size: 26,
-          color: _navy,
-        ),
-      ),
-    );
-  }
-
   Widget _cell(
-      String label,
-      String value, {
-        Color? valueColor,
-        double valueSize = 11,
-      }) {
+    String label,
+    String value, {
+    Color? valueColor,
+    double valueSize = 11,
+  }) {
     final display = value.trim().isEmpty ? '-' : value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

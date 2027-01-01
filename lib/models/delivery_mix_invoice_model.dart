@@ -2,6 +2,7 @@ double _d(dynamic v) =>
     v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
+String _phone(dynamic v) => _s(v) == '0' ? '' : _s(v);
 
 class MixInvoiceDeliveryItem {
   final int mixSalesId;
@@ -44,6 +45,13 @@ class MixInvoiceDeliveryItem {
   final String shippingAddress;
   final double detailPcs;
   final double detailCts;
+  final String deliverBy;
+  final String deliverAssignBy;
+  final String deliverDate;
+  final String cityName;
+  final String stateName;
+  final String mailTelephoneNo;
+  final String shipTelephoneNo;
 
   const MixInvoiceDeliveryItem({
     required this.mixSalesId,
@@ -86,6 +94,13 @@ class MixInvoiceDeliveryItem {
     required this.shippingAddress,
     this.detailPcs = 0,
     this.detailCts = 0,
+    this.deliverBy = '',
+    this.deliverAssignBy = '',
+    this.deliverDate = '',
+    this.cityName = '',
+    this.stateName = '',
+    this.mailTelephoneNo = '',
+    this.shipTelephoneNo = '',
   });
 
   factory MixInvoiceDeliveryItem.fromJson(Map<String, dynamic> j) {
@@ -147,8 +162,16 @@ class MixInvoiceDeliveryItem {
       shippingAddress: _s(j['ShippingAddress']),
       detailPcs: _d(j['Pcs']),
       detailCts: _d(j['Cts']),
+      deliverBy: _s(j['Deliver_By']),
+      deliverAssignBy: _s(j['Deliver_Assign_By']),
+      deliverDate: _s(j['Deliver_Date']),
+      cityName: _s(j['City_Name']),
+      stateName: _s(j['State_Name']),
+      mailTelephoneNo: _phone(j['Mail_Telephone_No']),
+      shipTelephoneNo: _phone(j['ShipTelephoneNo']),
     );
   }
+
 
   double get displayRate =>
       pendingPricePerCts != 0 ? pendingPricePerCts : pricePerCts;

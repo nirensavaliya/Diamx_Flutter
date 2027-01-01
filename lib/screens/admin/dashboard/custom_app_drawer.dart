@@ -23,12 +23,17 @@ class CustomAppDrawer extends StatelessWidget {
   final String? adminName;
   final String? adminEmail;
 
+  /// Main/delivery side drawer: Dashboard, Transactions, Stock, Profile.
+  /// Admin drawer ka menu is flag ke bina pehle jaisa rehta hai.
+  final bool mainMenuOnly;
+
   const CustomAppDrawer({
     super.key,
     required this.onItemSelected,
     this.onLogoutTap,
     this.adminName,
     this.adminEmail,
+    this.mainMenuOnly = false,
   });
 
   static const Color _logoutColor = Color(0xFFE65B54);
@@ -99,7 +104,7 @@ class CustomAppDrawer extends StatelessWidget {
               fallbackLine: fallbackLine,
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 15),
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -137,8 +142,22 @@ class CustomAppDrawer extends StatelessWidget {
                       title: 'Transactions',
                       icon: Icons.receipt_long_outlined,
                     ),
+                  if (mainMenuOnly) ...[
+                    _menuItem(
+                      context,
+                      index: 13,
+                      title: 'Stock',
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                    _menuItem(
+                      context,
+                      index: 14,
+                      title: 'Profile',
+                      icon: Icons.person_outline_rounded,
+                    ),
+                  ],
 
-                  if (permissions.canAccessMemoDeliveryScreen)
+                  if (!mainMenuOnly && permissions.canAccessMemoDeliveryScreen)
                     _menuItem(
                       context,
                       index: 0,
@@ -146,7 +165,7 @@ class CustomAppDrawer extends StatelessWidget {
                       icon: Icons.description_outlined,
                     ),
 
-                  if (permissions.canAccessSaleDeliveryScreen)
+                  if (!mainMenuOnly && permissions.canAccessSaleDeliveryScreen)
                     _menuItem(
                       context,
                       index: 1,
@@ -154,7 +173,7 @@ class CustomAppDrawer extends StatelessWidget {
                       icon: Icons.receipt_long_outlined,
                     ),
 
-                  if (permissions.canAccessMemoOfficeDeliveryScreen)
+                  if (!mainMenuOnly && permissions.canAccessMemoOfficeDeliveryScreen)
                     _menuItem(
                       context,
                       index: 2,
@@ -162,12 +181,58 @@ class CustomAppDrawer extends StatelessWidget {
                       icon: Icons.business_center_outlined,
                     ),
 
-                  if (permissions.canAccessSaleOfficeDeliveryScreen)
+                  if (!mainMenuOnly && permissions.canAccessSaleOfficeDeliveryScreen)
                     _menuItem(
                       context,
                       index: 3,
                       title: 'Invoice Office Delivery',
                       icon: Icons.apartment_outlined,
+                    ),
+
+                  if (!mainMenuOnly && permissions.hasAnyReturnScreen) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 5, 6, 12),
+                      child: Text(
+                        'RETURN',
+                        style: TextStyle(
+                          fontFamily: FontFamily.montserratBold,
+                          fontSize: 10,
+                          letterSpacing: 1.3,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+
+                  if (permissions.canAccessMemoReturnScreen)
+                    _menuItem(
+                      context,
+                      index: 9,
+                      title: 'Memo Return Delivery',
+                      icon: Icons.assignment_return_outlined,
+                    ),
+
+                  if (permissions.canAccessSaleReturnScreen)
+                    _menuItem(
+                      context,
+                      index: 10,
+                      title: 'Invoice Return Delivery',
+                      icon: Icons.keyboard_return_rounded,
+                    ),
+
+                  if (permissions.canAccessMemoReturnOfficeScreen)
+                    _menuItem(
+                      context,
+                      index: 11,
+                      title: 'Memo Office Return Delivery',
+                      icon: Icons.settings_backup_restore_rounded,
+                    ),
+
+                  if (permissions.canAccessSaleReturnOfficeScreen)
+                    _menuItem(
+                      context,
+                      index: 12,
+                      title: 'Invoice Office Return Delivery',
+                      icon: Icons.restore_page_outlined,
                     ),
 
 
@@ -194,6 +259,7 @@ class CustomAppDrawer extends StatelessWidget {
                   //     title: 'Rough Memo',
                   //     icon: Icons.grain,
                   //   ),
+                  ],
                 ],
               ),
             ),
@@ -825,7 +891,7 @@ class CustomAppDrawer extends StatelessWidget {
     required IconData icon,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(13),
@@ -852,7 +918,7 @@ class CustomAppDrawer extends StatelessWidget {
           },
           borderRadius: BorderRadius.circular(13),
           child: SizedBox(
-            height: 50,
+            height: 48,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(

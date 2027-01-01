@@ -111,6 +111,46 @@ class TransactionModuleTabs extends StatelessWidget {
         rough: p.canViewRoughSaleOfficeDelivery,
       );
 
+  /// Memo Return: MemoReturnDelivery + Jewellery/Mix/Rough Memo Return forms.
+  static List<TransactionModuleInfo> forMemoReturn(PermissionProvider p) =>
+      modulesFor(
+        stock: p.canViewMemoReturnDelivery,
+        jewellery: p.canViewJewelleryMemoReturnDelivery,
+        mix: p.canViewMixMemoReturnDelivery,
+        rough: p.canViewRoughMemoReturnDelivery,
+      );
+
+  /// Sale / Invoice Return: SaleReturnDelivery + Jewellery/Mix/Rough forms.
+  static List<TransactionModuleInfo> forSaleReturn(PermissionProvider p) =>
+      modulesFor(
+        stock: p.canViewSaleReturnDelivery,
+        jewellery: p.canViewJewellerySaleReturnDelivery,
+        mix: p.canViewMixSaleReturnDelivery,
+        rough: p.canViewRoughSaleReturnDelivery,
+      );
+
+  /// Memo Return Office: MemoReturnOfficeDelivery + *MemoReturnOffice forms.
+  static List<TransactionModuleInfo> forMemoReturnOffice(
+    PermissionProvider p,
+  ) =>
+      modulesFor(
+        stock: p.canViewMemoReturnOfficeDelivery,
+        jewellery: p.canViewJewelleryMemoReturnOfficeDelivery,
+        mix: p.canViewMixMemoReturnOfficeDelivery,
+        rough: p.canViewRoughMemoReturnOfficeDelivery,
+      );
+
+  /// Sale Return Office: SaleReturnOfficeDelivery + *SaleReturnOffice forms.
+  static List<TransactionModuleInfo> forSaleReturnOffice(
+    PermissionProvider p,
+  ) =>
+      modulesFor(
+        stock: p.canViewSaleReturnOfficeDelivery,
+        jewellery: p.canViewJewellerySaleReturnOfficeDelivery,
+        mix: p.canViewMixSaleReturnOfficeDelivery,
+        rough: p.canViewRoughSaleReturnOfficeDelivery,
+      );
+
   @override
   Widget build(BuildContext context) {
     final items = modules ?? defaultModules;

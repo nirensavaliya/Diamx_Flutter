@@ -127,8 +127,7 @@ class _StockSearchResultScreenState extends State<StockSearchResultScreen> {
                   child: RepaintBoundary(
                     child: _StockCard(
                       item: stone,
-                      // TODO: Stone detail API milne par yahan StoneDetailScreen kholna
-                      onTap: (){
+                      onTap: () {
                         final p = context.read<StockProvider>();
                         Navigator.push(
                           context,

@@ -30,4 +30,5 @@ class AppColors {
   static const Color purple = Color(0xFF9652D4);
   static const Color gold = Color(0xFFC99435);
 
+
 }
